@@ -1,0 +1,7 @@
+# Paths are relative to the ReportWeave project root.
+[source]
+directory = "data/reports/2023-2025"
+
+[storage]
+database = "artifacts/ingest/catalog.sqlite3"
+archive_directory = "artifacts/ingest/objects"
