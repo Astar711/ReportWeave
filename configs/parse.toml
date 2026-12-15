@@ -1,0 +1,4 @@
+[parse]
+engine = "pymupdf"
+docling_ocr = false
+mineru_row_lookahead = 3

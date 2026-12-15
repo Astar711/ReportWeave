@@ -1,0 +1,8 @@
+[chunk]
+text_strategy = "section"
+table_strategy = "rows"
+max_chars = 500
+overlap = 40
+include_section_path = false
+rows_per_chunk = 8
+data_token_budget = 256
