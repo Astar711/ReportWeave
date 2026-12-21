@@ -1,0 +1,35 @@
+name: reportweave
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${RW_DB_USER:-reportweave}
+      POSTGRES_DB: ${RW_DB_NAME:-reportweave}
+      POSTGRES_PASSWORD: ${RW_DB_PASSWORD:?Set RW_DB_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${RW_DB_PORT:-55432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  phoenix:
+    profiles: ["observability"]
+    image: arizephoenix/phoenix@sha256:1da28a01ffc354d504210ba015c8feed2830691ba3b7d7142c55fd803e13aa21
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PHOENIX_ENABLE_AUTH: "true"
+      PHOENIX_SECRET: ${RW_PHOENIX_SECRET:-}
+      PHOENIX_ADMIN_SECRET: ${RW_PHOENIX_BOOTSTRAP:-}
+      PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD: ${RW_PHOENIX_ADMIN_PASSWORD:-}
+      PHOENIX_SQL_DATABASE_URL: postgresql://rw_phoenix:${RW_PHOENIX_PASSWORD:-}@postgres:5432/rw_phoenix
+      PHOENIX_DEFAULT_RETENTION_POLICY_DAYS: "14"
+      PHOENIX_ENABLE_PROMETHEUS: "false"
+    ports:
+      - "127.0.0.1:6006:6006"
+volumes:
+  pgdata:

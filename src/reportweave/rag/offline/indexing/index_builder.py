@@ -14,7 +14,7 @@ from reportweave.domain.indexes import IndexArtifact, IndexInput, IndexManifest,
 from reportweave.infrastructure.document_store import DocumentStore
 from reportweave.infrastructure.fts_store import FtsRecord, FtsStore
 from reportweave.infrastructure.vector_store import VectorRecord, VectorStore
-from reportweave.rag.offline.chunking.service import ChunkArtifact
+from reportweave.rag.offline.chunking.chunk_builder import ChunkArtifact
 from reportweave.rag.offline.indexing.embedding import TextEmbedder
 from reportweave.rag.offline.indexing.lexical import LexicalTokenizer
 

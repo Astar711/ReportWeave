@@ -25,6 +25,17 @@ class TableChunkContent(BaseModel):
     metadata: TableMetadata | None = None
 
 
+class RowEvidence(BaseModel):
+    """经 PDF 原行、列序及表头核对的年度金额，原表块仍独立保留。"""
+
+    parent_chunk_id: NonEmptyText
+    label: NonEmptyText
+    years: tuple[int, int]
+    amounts: tuple[NonEmptyText, NonEmptyText]
+    scope: Literal["合并", "母公司"]
+    source: SourceLocation
+
+
 class Chunk(BaseModel):
     """统一证据块，ID 由切分器根据文档版本、策略和原文锚点生成。"""
 
@@ -37,10 +48,17 @@ class Chunk(BaseModel):
     # 出处或含义仍待核验的内容可检索到原页，供人工复核。
     usage: Literal["evidence", "reference_only"]
     table: TableChunkContent | None = None
+    row_evidence: RowEvidence | None = None
 
     @model_validator(mode="after")
     def validate_content(self) -> Self:
         """检查块类型、表格内容和数据单元格的原页。"""
+        if self.row_evidence:
+            row = self.row_evidence
+            if (not self.table or self.usage != "evidence" or self.sources != (row.source,)
+                    or not row.source.bbox or row.years[0] <= row.years[1]
+                    or any(c.row_source != row.source for c in self.table.cells if c.text.strip())):
+                raise ValueError("行级证据必须绑定唯一的原行坐标和有序年度")
         if self.kind == "text":
             if self.table is not None:
                 raise ValueError("正文证据块不能包含表格内容")

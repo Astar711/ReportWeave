@@ -1,0 +1,111 @@
+"""一次搜索只访问一个已授权版本，业务规划和最终回答由外层 Agent 负责。"""
+
+from reportweave.observability import tracing as obs
+import logging
+from collections.abc import Callable, Sequence
+from contextlib import contextmanager
+from dataclasses import dataclass
+from hashlib import sha256
+from pathlib import Path
+from time import monotonic
+
+from reportweave.infrastructure.vector_store import open_qdrant
+
+from reportweave.domain.chunks import Chunk
+from reportweave.domain.indexes import IndexManifest
+from reportweave.infrastructure.fts_store import FtsStore
+from reportweave.infrastructure.settings import IndexSettings, OnlineSettings
+from reportweave.infrastructure.vector_store import VectorStore
+from reportweave.rag.offline.indexing.embedding import BgeM3Embedder, TextEmbedder
+from reportweave.rag.offline.indexing.lexical import JiebaTokenizer, LexicalTokenizer
+from reportweave.rag.online.context.assembler import assemble_evidence
+from reportweave.rag.online.context.chunk_reader import ChunkReader
+from reportweave.rag.online.contracts import SearchRequest
+from reportweave.rag.online.query.processor import process_query
+from reportweave.rag.online.retrieval.fusion import reciprocal_rank_fusion
+from reportweave.rag.online.retrieval.hybrid import hybrid_retrieve
+from reportweave.rag.online.retrieval.reranker import BgeReranker, Reranker, rerank
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class ReportSearch:
+    """可直接注入 TurnExecutor，外部依赖可替换为测试实现。"""
+
+    reader: ChunkReader
+    tokenizer: LexicalTokenizer
+    embedder: TextEmbedder
+    fts: FtsStore
+    vectors: VectorStore
+    reranker: Reranker | None
+    settings: OnlineSettings
+    fits: Callable[[Sequence[Chunk]], bool]
+
+    checkpoint: Callable[[], None] = lambda: None
+
+    @obs.observed("rag.search", "RETRIEVER", count=True)
+    def __call__(self, *, index_version_id: str, document_version_id: str, query: str,
+                 limit: int) -> tuple[Chunk, ...]:
+        """校验范围后固定执行召回、融合、精排、组装，失败不伪装成无命中。"""
+        start = monotonic()
+        request = SearchRequest(index_version_id=index_version_id, document_version_id=document_version_id,
+                                query=query, limit=limit)
+        if request.index_version_id != self.reader.index_version_id:
+            raise ValueError("索引版本不匹配")
+        self.checkpoint()
+        doc = self.reader.read(request.document_version_id)
+        processed = process_query(request.query, self.tokenizer)
+        if not any(c.isalnum() for c in processed.normalized_query):
+            return ()
+        hits = hybrid_retrieve(processed, request.document_version_id, fts=self.fts, vectors=self.vectors,
+                               embedder=self.embedder, limit=self.settings.recall_limit)
+        self.checkpoint()
+        fused = obs.observed("rag.fusion", "CHAIN", count=True)(reciprocal_rank_fusion)(hits, k=self.settings.rrf_k, limit=self.settings.fusion_limit)
+        # 只从本报告的已校验映射回取，绝不按召回 ID 全局查找。
+        chunks = tuple(doc.get(item.chunk_id) for item in fused)
+        ranked = obs.observed("rag.rerank", "RERANKER", count=True)(rerank)(processed.semantic_query, chunks, fused, self.reranker)
+        scores = [c.rerank_score for c in ranked if c.rerank_score is not None]
+        if scores:
+            obs.trace.get_current_span().set_attribute("rw.top_scores", [float(x) for x in scores[:10]])
+        self.checkpoint()
+        result = obs.observed("rag.evidence", "CHAIN", count=True)(assemble_evidence)(ranked, doc, limit=request.limit, expand=self.settings.expand_neighbors,
+                                   fits=self.fits)
+        logger.info("online index=%s recall=%d fused=%d rerank=%s returned=%d elapsed_ms=%.1f",
+                    request.index_version_id, len(hits), len(fused), self.reranker is not None,
+                    len(result), (monotonic() - start) * 1000)
+        return result
+
+
+@contextmanager
+def open_search(manifest: IndexManifest, index: IndexSettings, settings: OnlineSettings, *,
+                fits: Callable[[Sequence[Chunk]], bool], use_reranker: bool = True,
+                checkpoint: Callable[[], None] = lambda: None):
+    """从受信配置装配本地模型和只读索引，不采纳清单中任意网络地址或模型路径。"""
+    root = index.output_directory.resolve(strict=True)
+    directory = (root / manifest.index_version_id).resolve(strict=True)
+    database = (directory / "lexical.sqlite3").resolve(strict=True)
+    params = manifest.vector.strategy.parameters
+    dictionary = sha256(index.user_dictionary.read_bytes()).hexdigest() if index.user_dictionary else None
+    if (directory.parent != root or directory.name != manifest.index_version_id or database.parent != directory
+            or database != Path(manifest.lexical.location).resolve()
+            or manifest.vector.location != f"reportweave_{manifest.index_version_id}"
+            or manifest.lexical.strategy.key != "jieba" or manifest.vector.strategy.key != "bge-m3"
+            or manifest.lexical.strategy.parameters.get("user_dictionary_sha256") != dictionary
+            or index.model_directory is None or str(index.model_directory.resolve()) != params.get("model_directory")
+            or params.get("dimension") != BgeM3Embedder.dimension or params.get("max_length") != index.max_length
+            or params.get("pooling") != "cls" or params.get("normalization") != "l2"):
+        raise ValueError("发布清单与本地索引、分词或编码配置不一致")
+    reader = ChunkReader(manifest, index.chunk_directory)
+    embedder = BgeM3Embedder(index.model_directory, device=index.device,
+                             batch_size=index.embedding_batch_size, max_length=index.max_length)
+    reranker = BgeReranker(settings.reranker_directory, device=index.device, batch_size=settings.rerank_batch_size,
+                           max_length=settings.rerank_max_length) if use_reranker else None
+    client = open_qdrant(url=str(index.qdrant_url), timeout=settings.qdrant_timeout)
+    try:
+        yield ReportSearch(reader, JiebaTokenizer(index.user_dictionary), embedder,
+                                  FtsStore(database, read_only=True),
+                                  VectorStore(client, manifest.vector.location, dimension=embedder.dimension),
+                                  reranker, settings, fits, checkpoint)
+    finally:
+        client.close()
