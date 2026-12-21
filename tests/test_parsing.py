@@ -7,7 +7,7 @@ from pydantic import ValidationError
 
 from reportweave.domain.documents import IdentificationEvidence, ReportIdentity, ReportType
 from reportweave.infrastructure.document_store import DocumentStore
-from reportweave.rag.offline.parsing.service import parse_document
+from reportweave.rag.offline.parsing.document_parser import parse_document
 
 from reportweave.domain.parsed_documents import (
     ParsedDocument,

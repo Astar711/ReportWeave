@@ -15,7 +15,7 @@ from reportweave.domain.indexes import IndexManifest
 from reportweave.infrastructure.document_store import DocumentStore
 from reportweave.infrastructure.fts_store import FtsFilters, FtsStore
 from reportweave.infrastructure.vector_store import VectorFilters, VectorStore
-from reportweave.rag.offline.chunking.service import ChunkArtifact
+from reportweave.rag.offline.chunking.chunk_builder import ChunkArtifact
 
 
 @dataclass(frozen=True)

@@ -13,28 +13,30 @@ from pathlib import Path
 from typing import Annotated
 
 import typer
-from qdrant_client import QdrantClient
+from reportweave.infrastructure.vector_store import open_qdrant
 from qdrant_client.http.exceptions import ApiException
 
+from reportweave.interfaces.accounts import app as accounts_app
 from reportweave.domain.indexes import IndexManifest, IndexStrategy
 from reportweave.evaluation.indexing.audit import audit_index
 from reportweave.infrastructure.document_store import DocumentStore
 from reportweave.infrastructure.settings import ChunkSettings, IndexSettings, ParseSettings, load_settings
 from reportweave.rag.offline.chunking.chunker import ChunkingConfig
-from reportweave.rag.offline.chunking.service import chunk_file
+from reportweave.rag.offline.chunking.chunk_builder import chunk_file
 from reportweave.rag.offline.chunking.table import split_by_rows, split_by_token_budget, split_whole_table
 from reportweave.rag.offline.chunking.text import split_by_section, split_fixed_size
 from reportweave.rag.offline.chunking.token_count import TOKEN_ENCODING
 from reportweave.rag.offline.indexing.embedding import BgeM3Embedder
 from reportweave.rag.offline.indexing.lexical import JiebaTokenizer
-from reportweave.rag.offline.indexing.service import build_indexes
-from reportweave.rag.offline.ingest.service import IngestSummary, ingest_reports
+from reportweave.rag.offline.indexing.index_builder import build_indexes
+from reportweave.rag.offline.ingest.report_import import IngestSummary, ingest_reports
 from reportweave.rag.offline.parsing.adapters import DoclingParser, MinerUParser
 from reportweave.rag.offline.parsing.parser import PyMuPdfParser
-from reportweave.rag.offline.parsing.service import parse_document
+from reportweave.rag.offline.parsing.document_parser import parse_document
 
 
-app = typer.Typer(no_args_is_help=True)
+app = typer.Typer(no_args_is_help=True, pretty_exceptions_show_locals=False)
+app.add_typer(accounts_app, name="accounts")
 _STATUS_LABELS = {"created": "新增", "reused": "复用", "pending": "待核实", "failed": "失败"}
 
 
@@ -244,7 +246,7 @@ def index(
             lexical_strategy.parameters["user_dictionary"] = str(settings.user_dictionary.resolve())
         tokenizer = JiebaTokenizer(settings.user_dictionary)
         qdrant_url = str(settings.qdrant_url)
-        with closing(QdrantClient(url=qdrant_url)) as client:
+        with closing(open_qdrant(url=qdrant_url)) as client:
             client.info()
             typer.echo(f"准备构建 {len(paths)} 个切分产物的索引，编码设备 {settings.device}")
             embedder = BgeM3Embedder(
@@ -278,6 +280,36 @@ def index(
     typer.echo(f"构建清单：{result.manifest_path}")
 
 
+@app.command("verify-rows")
+def verify_rows(output: Path, archive_config: Path = Path("configs/ingest.toml")):
+    """校验存量切分产物并另存增强版，禁止覆盖已有目录。"""
+    from reportweave.rag.offline.chunking.rows import enrich
+    from reportweave.rag.offline.chunking.chunk_builder import ChunkArtifact, _write_chunk_result
+
+    config = _load_config(archive_config)
+    store = DocumentStore(config.database_path, config.archive_directory, read_only=True)
+    root = load_settings(None, "index", IndexSettings, {}).chunk_directory.resolve()
+    if output.resolve().parent != root:
+        raise typer.BadParameter("输出须为切分目录的新子目录")
+    paths = sorted(root.glob("*.json"))
+    if not paths:
+        raise typer.BadParameter("缺少切分产物")
+    output.mkdir(exist_ok=False)
+    for path in paths:
+        artifact = ChunkArtifact.model_validate_json(path.read_bytes())
+        version = store.get_version(artifact.document_version_id)
+        if not version or version.sha256 != artifact.source_sha256 or version.identity != artifact.report_identity:
+            raise ValueError("切分产物与归档不匹配")
+        store.verify_archive(version)
+        chunks = enrich(artifact.chunks, version.archive_path, version.identity.report_year)
+        added = len(chunks) - len(artifact.chunks)
+        stats = artifact.stats.model_copy(update={"total_chunks": len(chunks),
+                                                 "table_chunks": sum(c.kind == "table" for c in chunks)})
+        enhanced = artifact.model_copy(update={"stats": stats, "chunks": chunks})
+        _write_chunk_result(output / path.name, enhanced)
+        typer.echo(f"{path.name} 新增 {added} 条行级证据")
+
+
 @app.command("index-audit")
 def index_audit(
     manifest_path: Annotated[Path, typer.Argument(exists=True, dir_okay=False, help="已发布的索引清单")],
@@ -293,7 +325,7 @@ def index_audit(
         url = manifest.vector.backend.parameters.get("url")
         if not isinstance(url, str) or not url.strip():
             raise ValueError("索引清单缺少 Qdrant 地址")
-        with closing(QdrantClient(url=url, check_compatibility=False)) as client:
+        with closing(open_qdrant(url=url, check_compatibility=False)) as client:
             report = audit_index(
                 manifest,
                 archive=DocumentStore(archive.database_path, archive.archive_directory, read_only=True),
@@ -366,6 +398,119 @@ def _print_summary(summary: IngestSummary) -> None:
     counts = summary.counts
     totals = " | ".join(f"{label} {counts[status]}" for status, label in _STATUS_LABELS.items())
     typer.echo(f"共处理 {len(summary.results)} 份 PDF | {totals}")
+
+
+@app.command("chat-demo")
+def chat_demo(database: Path = typer.Option(Path("artifacts/demo-runs.sqlite3"), "--database"),
+              scenario: str = typer.Option("normal", "--scenario", help="normal/trim/revoke/timeout/cancel")):
+    """运行两轮模拟问答（非真实披露），验证补查与会话记忆。"""
+    from reportweave.interfaces.chat_demo import run_demo
+    from reportweave.observability.sqlite_run_store import SQLiteRunStore
+
+    if scenario not in {"normal", "trim", "revoke", "timeout", "cancel"}:
+        raise typer.BadParameter("未知演示场景")
+    for row in run_demo(SQLiteRunStore(database), scenario):
+        typer.echo(json.dumps(row, ensure_ascii=False))
+        if not row["answer"]:
+            raise typer.Exit(1)
+
+
+@app.command("chat-live")
+def chat_live(database: Path = typer.Option(Path("artifacts/demo-runs.sqlite3"), "--database"),
+              extract: bool = typer.Option(True, "--extract/--no-extract"),
+              judge: bool = typer.Option(True, "--judge/--no-judge")):
+    """使用 DeepSeek API 验收两轮模拟年报问答，有调用费用，默认提取需求并独立评审。"""
+    from reportweave.infrastructure.deepseek import DeepSeekChat, DeepSeekError
+    from reportweave.interfaces.chat_demo import run_demo
+    from reportweave.observability.sqlite_run_store import SQLiteRunStore
+
+    try:
+        model = DeepSeekChat.from_env()
+        for row in run_demo(SQLiteRunStore(database), live_model=model, extract=extract, judge=judge):
+            typer.echo(json.dumps({"mock_reports": True, **row}, ensure_ascii=False))
+            if not row["answer"]:
+                raise typer.Exit(1)
+    except DeepSeekError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(1) from None
+    except (TimeoutError, ValueError, KeyError):
+        typer.echo("请求超时或结构化输出校验失败", err=True)
+        raise typer.Exit(1) from None
+
+
+def _online_session(index: str | None, *, rerank: bool = True):
+    """打开本地只读归档与受信清单。"""
+    from reportweave.interfaces.online import local_search
+
+    config = _load_config(Path("configs/ingest.toml"))
+    documents = DocumentStore(config.database_path, config.archive_directory, read_only=True)
+    return documents, local_search(documents, index, use_reranker=rerank)
+
+
+@app.command("search")
+def search(query: str, code: str, year: int, limit: int = typer.Option(5, min=1, max=20),
+           index: str | None = None, rerank: bool = True):
+    """仅在本地搜索一份真实年报，输出块、用途和出处。"""
+    from reportweave.agent.tools.contracts import SearchReportInput, ToolError
+    from reportweave.agent.tools.report_tools import search_report_content
+
+    params = SearchReportInput(query=query, stock_code=code, report_year=year, limit=limit)
+    _, session = _online_session(index, rerank=rerank)
+    with session as (service, scope, _):
+        result = search_report_content(params, scope, service)
+        typer.echo(result.model_dump_json())
+        if isinstance(result, ToolError):
+            raise typer.Exit(1)
+
+
+@app.command("search-audit")
+def search_audit(index: str | None = None, rows: bool = False):
+    """六份真实年报对照 RRF 与模型精排，不调用外部 LLM。"""
+    from reportweave.evaluation.online import audit_rows, audit_search
+
+    _, session = _online_session(index)
+    with session as (service, scope, _):
+        for row in (audit_rows if rows else audit_search)(service, scope):
+            typer.echo(json.dumps(row))
+
+
+@app.command("chat-online")
+def chat_online_command(question: str, index: str | None = None):
+    """使用真实年报和 DeepSeek 问答，会发送问题和命中内容并产生 API 费用。"""
+    from reportweave.infrastructure.deepseek import DeepSeekChat
+    from reportweave.interfaces.online import chat_online
+    from reportweave.observability.sqlite_run_store import SQLiteRunStore
+
+    from pydantic import TypeAdapter
+    from reportweave.application.conversation.turn_execution import TurnResult
+
+    model = DeepSeekChat.from_env()
+    documents, session = _online_session(index)
+    from reportweave.observability.tracing import cli_task
+    with session as (service, _, access), cli_task() as tracking:
+        result = chat_online(question, documents, service, access, model,
+                             SQLiteRunStore(Path("artifacts/online-runs.sqlite3")))
+        tracking["outcome"] = "completed" if result.answer else "failed"
+        typer.echo(TypeAdapter(TurnResult).dump_json(result).decode())
+        if not result.answer:
+            raise typer.Exit(1)
+
+
+@app.command("trace")
+def trace(run_id: str, database: Path | None = typer.Option(None, "--database"), online: bool = False):
+    """仅回查本地演示身份的脱敏轨迹。"""
+    from reportweave.interfaces.chat_demo import DEMO_USER
+    from reportweave.observability.sqlite_run_store import SQLiteRunStore
+
+    from reportweave.interfaces.online import LOCAL_USER
+
+    default = "artifacts/online-runs.sqlite3" if online else "artifacts/demo-runs.sqlite3"
+    events = SQLiteRunStore(database or Path(default)).load(LOCAL_USER if online else DEMO_USER, run_id)
+    if not events:
+        typer.echo("运行不存在或不可见", err=True)
+        raise typer.Exit(1)
+    for event in events:
+        typer.echo(json.dumps(asdict(event), default=str, ensure_ascii=False))
 
 
 if __name__ == "__main__":

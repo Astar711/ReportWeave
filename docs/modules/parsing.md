@@ -6,7 +6,7 @@
 | --- | --- |
 | `src/reportweave/domain/parsed_documents.py` | 定义解析文档、正文块、表格块和单元格，保留文档版本 ID、PDF 页序和可用坐标。 |
 | `src/reportweave/rag/offline/parsing/parser.py` | 定义解析器接口，实现逐页提取文本块和表格块的 PyMuPDF 基线。候选解析器使用同一接口。 |
-| `src/reportweave/rag/offline/parsing/service.py` | 按文档版本 ID 读取归档原件，调用解析器和清洗逻辑，将结构化 JSON 保存至 `artifacts/parsed/`，记录解析器及配置。 |
+| `src/reportweave/rag/offline/parsing/document_parser.py` | 按文档版本 ID 读取归档原件，调用解析器和清洗逻辑，将结构化 JSON 保存至 `artifacts/parsed/`，记录解析器及配置。 |
 | `src/reportweave/rag/offline/parsing/cleaning.py` | 按样页验收发现的问题清理重复页眉页脚和多余空白，保留原文位置、负号、单位及脚注。 |
 | `src/reportweave/rag/offline/parsing/inspection.py` | 对任意解析器生成的 `ParsedDocument` 运行质量巡检，输出原页位置和待复核问题。 |
 | `tests/test_parsing.py` | 验证解析结果保存与读回，以及表格行列、数值、单位和来源位置的保留。 |

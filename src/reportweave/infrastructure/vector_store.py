@@ -176,3 +176,13 @@ class VectorStore:
         if not isinstance(chunk_id, str) or not chunk_id.strip():
             raise ValueError("Qdrant 向量记录缺少有效的 chunk_id")
         return chunk_id
+
+
+def open_qdrant(url: str, **options) -> QdrantClient:
+    """本机向量库直接连接，远程地址沿用客户端原有代理策略。"""
+    from urllib.parse import urlsplit
+
+    if urlsplit(url).hostname in {"127.0.0.1", "localhost", "::1"}:
+        # 版本探测另行调用 httpx.get，不继承主连接的 trust_env。
+        options.update(trust_env=False, check_compatibility=False)
+    return QdrantClient(url=url, **options)

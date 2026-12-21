@@ -32,3 +32,24 @@ dist/
 # 工作区参考资料
 /ragflow/
 /RAG-2.md
+
+/web/node_modules/
+/web/coverage/
+
+# 本机调试、凭据与个人交接资料
+.vscode/
+.idea/
+*.log
+*.pem
+*.key
+*.pfx
+*.tsbuildinfo
+.envrc
+/docs/HANDOFF.md
+/docs/agent笔记.md
+/web/.vite/
+/web/playwright-report/
+/web/test-results/
+node_modules/
+.DS_Store
+Thumbs.db

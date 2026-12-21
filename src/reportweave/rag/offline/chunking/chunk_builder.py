@@ -57,6 +57,9 @@ def chunk_file(input_path: Path, config: ChunkingConfig, output_path: Path, *,
             "document_version_id": version.version_id, "source_sha256": version.sha256,
         })
     chunks = chunk_document(document, config)
+    if version:
+        from reportweave.rag.offline.chunking.rows import enrich
+        chunks = enrich(chunks, version.archive_path, version.identity.report_year)
     table_count = sum(chunk.kind == "table" for chunk in chunks)
     stats = ChunkingStats(
         total_chunks=len(chunks),

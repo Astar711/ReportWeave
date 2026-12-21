@@ -16,7 +16,7 @@
 | `rag/offline/chunking/text.py` | 实现正文策略，首轮比较定长和按章节切分。 |
 | `rag/offline/chunking/table.py` | 实现表格策略，首轮比较整表和连续行组，保留续表上下文。 |
 | `rag/offline/chunking/chunker.py` | 在内存中按配置选择策略，将 `ParsedDocument` 转为证据块。 |
-| `rag/offline/chunking/service.py` | 读取清洗后 JSON，调用切分入口并保存证据产物与统计。 |
+| `rag/offline/chunking/chunk_builder.py` | 读取清洗后 JSON，调用切分入口并保存证据产物与统计。 |
 | `interfaces/cli.py` | 提供 `chunk` 子命令，接收路径和策略配置，调用切分服务。 |
 
 在项目根目录运行：

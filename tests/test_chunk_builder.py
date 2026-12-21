@@ -6,7 +6,7 @@ from reportweave.domain.documents import IdentificationEvidence, ReportIdentity,
 from reportweave.domain.parsed_documents import ParsedDocument, SourceLocation, TextBlock
 from reportweave.infrastructure.document_store import DocumentStore
 from reportweave.rag.offline.chunking.chunker import ChunkingConfig
-from reportweave.rag.offline.chunking.service import ChunkArtifact, chunk_file, resolve_chunk_source
+from reportweave.rag.offline.chunking.chunk_builder import ChunkArtifact, chunk_file, resolve_chunk_source
 from reportweave.rag.offline.chunking.table import split_whole_table
 from reportweave.rag.offline.chunking.text import split_by_section
 

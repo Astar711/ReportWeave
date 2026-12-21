@@ -9,7 +9,7 @@ from typer.testing import CliRunner
 from reportweave.domain.documents import DocumentVersion, PendingIdentification, ReportType
 from reportweave.infrastructure.document_store import DocumentStore
 from reportweave.interfaces.cli import app
-from reportweave.rag.offline.ingest import service
+from reportweave.rag.offline.ingest import report_import as service
 from reportweave.rag.offline.ingest.identify import IdentifiedReport, identify_report
 
 

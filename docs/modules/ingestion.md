@@ -7,7 +7,7 @@
 | `domain/documents.py` | 定义报告身份、文档版本和待核实结果。 |
 | `rag/offline/ingest/identify.py` | 从文件名提取候选，从 PDF 前部页面核对证券代码、报告年度和类型，返回识别依据或冲突原因。 |
 | `infrastructure/document_store.py` | 归档 PDF 原件，在 SQLite 中登记和查询报告版本，提供按版本访问原件的入口。 |
-| `rag/offline/ingest/service.py` | 扫描配置目录，按哈希查找已有版本，仅对无法复用的资料执行正文识别，汇总新增、复用、待核实和失败结果。 |
+| `rag/offline/ingest/report_import.py` | 扫描配置目录，按哈希查找已有版本，仅对无法复用的资料执行正文识别，汇总新增、复用、待核实和失败结果。 |
 | `interfaces/cli.py` | 提供 `ingest` 命令入口，接收配置路径、调用接入服务并展示结果。 |
 
 **接口**。输入配置的语料目录和本地 PDF。输出已登记的文档版本或待核实结果。文档记录包含证券代码、报告年度、文档类型、源路径、识别依据、内容哈希和文档版本 ID。

@@ -1,0 +1,9 @@
+[online]
+reranker_directory = "artifacts/models/bge-reranker-v2-m3"
+recall_limit = 30
+fusion_limit = 20
+rrf_k = 60
+rerank_batch_size = 4
+rerank_max_length = 512
+expand_neighbors = true
+qdrant_timeout = 5

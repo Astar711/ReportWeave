@@ -51,6 +51,20 @@ class IndexSettings(BaseModel):
     write_batch_size: int = Field(default=64, ge=1)
 
 
+class OnlineSettings(BaseModel):
+    """检索策略仅由服务端配置，limit 只限制最终交付块数。"""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    reranker_directory: Path = Path("artifacts/models/bge-reranker-v2-m3")
+    recall_limit: int = Field(default=30, ge=1, le=200)
+    fusion_limit: int = Field(default=20, ge=1, le=100)
+    rrf_k: int = Field(default=60, ge=1, le=1000)
+    rerank_batch_size: int = Field(default=4, ge=1, le=32)
+    rerank_max_length: int = Field(default=512, ge=8, le=8192)
+    expand_neighbors: bool = True
+    qdrant_timeout: int = Field(default=5, ge=1, le=60)
+
+
 Settings = TypeVar("Settings", bound=BaseModel)
 
 
