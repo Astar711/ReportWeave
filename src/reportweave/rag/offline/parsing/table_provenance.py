@@ -17,7 +17,7 @@ def _amount(text: str) -> str:
     return text.replace(",", "").replace("−", "-").replace("－", "-")
 
 
-def page_text_rows(page: pymupdf.Page):
+def page_text_rows(page: pymupdf.Page, *, include_words=False):
     """将同一水平线附近的文字聚合，并保留原页边界框。"""
     lines = []
     for word in sorted(page.get_text("words"), key=lambda w: (w[1] + w[3], w[0])):
@@ -32,7 +32,7 @@ def page_text_rows(page: pymupdf.Page):
         values = frozenset(_amount(v) for v in _PDF_AMOUNT.findall(" ".join(w[4] for w in words)))
         box = (min(w[0] for w in words), min(w[1] for w in words),
                max(w[2] for w in words), max(w[3] for w in words))
-        rows.append((label, values, box))
+        rows.append((label, values, box, words) if include_words else (label, values, box))
     return rows
 
 

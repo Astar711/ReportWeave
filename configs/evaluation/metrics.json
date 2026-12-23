@@ -1,0 +1,6 @@
+{
+  "0":{"label":"营业收入","section":"合并利润表","basis":"合并","unit":"元"},
+  "1":{"label":"营业总收入","section":"合并利润表","basis":"合并","unit":"元","split":"holdout"},
+  "2":{"label":"营业成本","section":"合并利润表","basis":"合并","unit":"元"},
+  "p":{"label":"公司负责人","section":"重要提示","pattern":"公司负责人(.+?)、主管"}
+}

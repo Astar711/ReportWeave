@@ -1,0 +1,3311 @@
+{
+  "total": 300,
+  "counts": {
+    "pass": 210,
+    "fail": 87,
+    "execution_error": 3
+  },
+  "scored": 297,
+  "pass_rate": 0.7070707070707071,
+  "blocked": 6,
+  "p95_seconds": 34.625,
+  "failures": {
+    "no_delivery": 61,
+    "missing_point": 20,
+    "wrong_amount": 6,
+    "incomplete_session": 5
+  },
+  "stages": {
+    "bm25": {
+      "n": 263,
+      "hit": 0.9923954372623575,
+      "recall": 0.991128010139417,
+      "complete": 0.9885931558935361,
+      "rr": 0.8872623574144487
+    },
+    "context": {
+      "n": 263,
+      "hit": 0.9961977186311787,
+      "recall": 0.9949302915082383,
+      "complete": 0.9923954372623575,
+      "rr": 0.8965145754119138
+    },
+    "dense": {
+      "n": 263,
+      "hit": 0.9809885931558935,
+      "recall": 0.9778200253485425,
+      "complete": 0.973384030418251,
+      "rr": 0.7482720332054933
+    },
+    "rerank": {
+      "n": 263,
+      "hit": 0.9961977186311787,
+      "recall": 0.9949302915082383,
+      "complete": 0.9923954372623575,
+      "rr": 0.8965145754119138
+    },
+    "rrf": {
+      "n": 263,
+      "hit": 0.9961977186311787,
+      "recall": 0.9949302915082383,
+      "complete": 0.9923954372623575,
+      "rr": 0.8403622729193071
+    }
+  },
+  "amount": {
+    "n": 437,
+    "correct": 370,
+    "rate": 0.8466819221967964
+  },
+  "citation": {
+    "n": 457,
+    "correct": 370,
+    "rate": 0.8096280087527352
+  },
+  "trajectory": {
+    "turns": 320,
+    "recorded_turns": 320,
+    "milestones": {
+      "count": 1046,
+      "n": 1151,
+      "rate": 0.9087749782797567
+    },
+    "required_tools": {
+      "count": 295,
+      "n": 296,
+      "rate": 0.9966216216216216
+    },
+    "invalid_calls": {
+      "count": 35,
+      "n": 676,
+      "rate": 0.051775147928994084
+    },
+    "report_match": {
+      "count": 464,
+      "n": 494,
+      "rate": 0.9392712550607287
+    },
+    "problems": {
+      "unexpected_tool": 28,
+      "repeated_call": 6,
+      "wrong_report": 2
+    },
+    "decisions": {
+      "repair": 417,
+      "pass": 259
+    },
+    "repair_success": {
+      "count": 179,
+      "n": 264,
+      "rate": 0.678030303030303
+    }
+  },
+  "judge_calls": {
+    "covered": 297,
+    "total": 267,
+    "average": 0.898989898989899
+  },
+  "judge_input_tokens": {
+    "covered": 240,
+    "total": 1108122,
+    "average": 4617.175
+  },
+  "judge_output_tokens": {
+    "covered": 240,
+    "total": 2943,
+    "average": 12.2625
+  },
+  "judge_elapsed_ms": {
+    "covered": 242,
+    "total": 615152,
+    "average": 2541.9504132231405
+  },
+  "judge_cost_low_usd": {
+    "covered": 240,
+    "total": 0.157804644,
+    "average": 0.00065751935
+  },
+  "judge_cost_high_usd": {
+    "covered": 240,
+    "total": 0.157804644,
+    "average": 0.00065751935
+  },
+  "calls": {
+    "covered": 297,
+    "total": 1796,
+    "average": 6.047138047138047
+  },
+  "repairs": {
+    "covered": 297,
+    "total": 362,
+    "average": 1.2188552188552189
+  },
+  "duplicates": {
+    "covered": 297,
+    "total": 0,
+    "average": 0
+  },
+  "invalid_tool_args": {
+    "covered": 297,
+    "total": 0,
+    "average": 0
+  },
+  "invalid_candidates": {
+    "covered": 297,
+    "total": 53,
+    "average": 0.17845117845117844
+  },
+  "input_tokens": {
+    "covered": 291,
+    "total": 9495060,
+    "average": 32629.072164948455
+  },
+  "output_tokens": {
+    "covered": 291,
+    "total": 406028,
+    "average": 1395.2852233676977
+  },
+  "cost_low_usd": {
+    "covered": 291,
+    "total": 0.71738556,
+    "average": 0.002465242474226804
+  },
+  "cost_high_usd": {
+    "covered": 291,
+    "total": 0.71738556,
+    "average": 0.002465242474226804
+  },
+  "grader": "1b009a597971642e65ff8f2c69fd307ee20b523187d5bc9ebb1c6052fca87094",
+  "groups": {
+    "kind": {
+      "access": {
+        "total": 12,
+        "counts": {
+          "pass": 11,
+          "fail": 1
+        },
+        "scored": 12,
+        "pass_rate": 0.9166666666666666,
+        "blocked": 0,
+        "p95_seconds": 26.281,
+        "failures": {
+          "no_delivery": 1
+        },
+        "stages": {},
+        "amount": {
+          "n": 4,
+          "correct": 4,
+          "rate": 1
+        },
+        "citation": {
+          "n": 4,
+          "correct": 4,
+          "rate": 1
+        },
+        "trajectory": {
+          "turns": 16,
+          "recorded_turns": 16,
+          "milestones": {
+            "count": 35,
+            "n": 36,
+            "rate": 0.9722222222222222
+          },
+          "required_tools": {
+            "count": 4,
+            "n": 4,
+            "rate": 1.0
+          },
+          "invalid_calls": {
+            "count": 17,
+            "n": 37,
+            "rate": 0.4594594594594595
+          },
+          "report_match": {
+            "count": 4,
+            "n": 18,
+            "rate": 0.2222222222222222
+          },
+          "problems": {
+            "unexpected_tool": 14,
+            "repeated_call": 3
+          },
+          "decisions": {
+            "repair": 13,
+            "pass": 15
+          },
+          "repair_success": {
+            "count": 9,
+            "n": 10,
+            "rate": 0.9
+          }
+        },
+        "judge_calls": {
+          "covered": 12,
+          "total": 15,
+          "average": 1.25
+        },
+        "judge_input_tokens": {
+          "covered": 12,
+          "total": 24327,
+          "average": 2027.25
+        },
+        "judge_output_tokens": {
+          "covered": 12,
+          "total": 135,
+          "average": 11.25
+        },
+        "judge_elapsed_ms": {
+          "covered": 12,
+          "total": 18419,
+          "average": 1534.9166666666667
+        },
+        "judge_cost_low_usd": {
+          "covered": 12,
+          "total": 0.00316557,
+          "average": 0.0002637975
+        },
+        "judge_cost_high_usd": {
+          "covered": 12,
+          "total": 0.00316557,
+          "average": 0.0002637975
+        },
+        "calls": {
+          "covered": 12,
+          "total": 94,
+          "average": 7.833333333333333
+        },
+        "repairs": {
+          "covered": 12,
+          "total": 12,
+          "average": 1
+        },
+        "duplicates": {
+          "covered": 12,
+          "total": 0,
+          "average": 0
+        },
+        "invalid_tool_args": {
+          "covered": 12,
+          "total": 0,
+          "average": 0
+        },
+        "invalid_candidates": {
+          "covered": 12,
+          "total": 1,
+          "average": 0.08333333333333333
+        },
+        "input_tokens": {
+          "covered": 12,
+          "total": 296995,
+          "average": 24749.583333333332
+        },
+        "output_tokens": {
+          "covered": 12,
+          "total": 10220,
+          "average": 851.6666666666666
+        },
+        "cost_low_usd": {
+          "covered": 12,
+          "total": 0.014987298000000001,
+          "average": 0.0012489415000000001
+        },
+        "cost_high_usd": {
+          "covered": 12,
+          "total": 0.014987298000000001,
+          "average": 0.0012489415000000001
+        }
+      },
+      "analysis": {
+        "total": 45,
+        "counts": {
+          "pass": 16,
+          "fail": 29
+        },
+        "scored": 45,
+        "pass_rate": 0.35555555555555557,
+        "blocked": 0,
+        "p95_seconds": 32.235,
+        "failures": {
+          "no_delivery": 9,
+          "missing_point": 20
+        },
+        "stages": {
+          "bm25": {
+            "n": 45,
+            "hit": 1,
+            "recall": 1.0,
+            "complete": 1,
+            "rr": 0.7572486772486773
+          },
+          "context": {
+            "n": 45,
+            "hit": 1,
+            "recall": 1.0,
+            "complete": 1,
+            "rr": 0.7896296296296297
+          },
+          "dense": {
+            "n": 45,
+            "hit": 0.9777777777777777,
+            "recall": 0.9777777777777777,
+            "complete": 0.9777777777777777,
+            "rr": 0.6044548661215328
+          },
+          "rerank": {
+            "n": 45,
+            "hit": 1,
+            "recall": 1.0,
+            "complete": 1,
+            "rr": 0.7896296296296297
+          },
+          "rrf": {
+            "n": 45,
+            "hit": 1,
+            "recall": 1.0,
+            "complete": 1,
+            "rr": 0.6940740740740741
+          }
+        },
+        "amount": {
+          "n": 45,
+          "correct": 36,
+          "rate": 0.8
+        },
+        "citation": {
+          "n": 45,
+          "correct": 36,
+          "rate": 0.8
+        },
+        "trajectory": {
+          "turns": 45,
+          "recorded_turns": 45,
+          "milestones": {
+            "count": 106,
+            "n": 135,
+            "rate": 0.7851851851851852
+          },
+          "required_tools": {
+            "count": 45,
+            "n": 45,
+            "rate": 1.0
+          },
+          "invalid_calls": {
+            "count": 0,
+            "n": 63,
+            "rate": 0.0
+          },
+          "report_match": {
+            "count": 50,
+            "n": 50,
+            "rate": 1.0
+          },
+          "problems": {},
+          "decisions": {
+            "repair": 77,
+            "pass": 36
+          },
+          "repair_success": {
+            "count": 16,
+            "n": 45,
+            "rate": 0.35555555555555557
+          }
+        },
+        "judge_calls": {
+          "covered": 45,
+          "total": 40,
+          "average": 0.8888888888888888
+        },
+        "judge_input_tokens": {
+          "covered": 36,
+          "total": 141737,
+          "average": 3937.1388888888887
+        },
+        "judge_output_tokens": {
+          "covered": 36,
+          "total": 594,
+          "average": 16.5
+        },
+        "judge_elapsed_ms": {
+          "covered": 37,
+          "total": 102391,
+          "average": 2767.324324324324
+        },
+        "judge_cost_low_usd": {
+          "covered": 36,
+          "total": 0.020092854,
+          "average": 0.0005581348333333333
+        },
+        "judge_cost_high_usd": {
+          "covered": 36,
+          "total": 0.020092854,
+          "average": 0.0005581348333333333
+        },
+        "calls": {
+          "covered": 45,
+          "total": 259,
+          "average": 5.7555555555555555
+        },
+        "repairs": {
+          "covered": 45,
+          "total": 69,
+          "average": 1.5333333333333334
+        },
+        "duplicates": {
+          "covered": 45,
+          "total": 0,
+          "average": 0
+        },
+        "invalid_tool_args": {
+          "covered": 45,
+          "total": 0,
+          "average": 0
+        },
+        "invalid_candidates": {
+          "covered": 45,
+          "total": 4,
+          "average": 0.08888888888888889
+        },
+        "input_tokens": {
+          "covered": 44,
+          "total": 1332643,
+          "average": 30287.340909090908
+        },
+        "output_tokens": {
+          "covered": 44,
+          "total": 54066,
+          "average": 1228.7727272727273
+        },
+        "cost_low_usd": {
+          "covered": 44,
+          "total": 0.09347397,
+          "average": 0.002124408409090909
+        },
+        "cost_high_usd": {
+          "covered": 44,
+          "total": 0.09347397,
+          "average": 0.002124408409090909
+        }
+      },
+      "calc": {
+        "total": 32,
+        "counts": {
+          "pass": 22,
+          "fail": 10
+        },
+        "scored": 32,
+        "pass_rate": 0.6875,
+        "blocked": 0,
+        "p95_seconds": 29.157,
+        "failures": {
+          "no_delivery": 10
+        },
+        "stages": {
+          "bm25": {
+            "n": 32,
+            "hit": 1,
+            "recall": 1.0,
+            "complete": 1,
+            "rr": 0.9107142857142857
+          },
+          "context": {
+            "n": 32,
+            "hit": 1,
+            "recall": 1.0,
+            "complete": 1,
+            "rr": 0.9322916666666666
+          },
+          "dense": {
+            "n": 32,
+            "hit": 0.96875,
+            "recall": 0.96875,
+            "complete": 0.96875,
+            "rr": 0.85703125
+          },
+          "rerank": {
+            "n": 32,
+            "hit": 1,
+            "recall": 1.0,
+            "complete": 1,
+            "rr": 0.9322916666666666
+          },
+          "rrf": {
+            "n": 32,
+            "hit": 1,
+            "recall": 1.0,
+            "complete": 1,
+            "rr": 0.8951822916666666
+          }
+        },
+        "amount": {
+          "n": 64,
+          "correct": 44,
+          "rate": 0.6875
+        },
+        "citation": {
+          "n": 64,
+          "correct": 44,
+          "rate": 0.6875
+        },
+        "trajectory": {
+          "turns": 32,
+          "recorded_turns": 32,
+          "milestones": {
+            "count": 140,
+            "n": 160,
+            "rate": 0.875
+          },
+          "required_tools": {
+            "count": 32,
+            "n": 32,
+            "rate": 1.0
+          },
+          "invalid_calls": {
+            "count": 0,
+            "n": 81,
+            "rate": 0.0
+          },
+          "report_match": {
+            "count": 60,
+            "n": 60,
+            "rate": 1.0
+          },
+          "problems": {},
+          "decisions": {
+            "repair": 46,
+            "pass": 22
+          },
+          "repair_success": {
+            "count": 15,
+            "n": 25,
+            "rate": 0.6
+          }
+        },
+        "judge_calls": {
+          "covered": 32,
+          "total": 22,
+          "average": 0.6875
+        },
+        "judge_input_tokens": {
+          "covered": 22,
+          "total": 120834,
+          "average": 5492.454545454545
+        },
+        "judge_output_tokens": {
+          "covered": 22,
+          "total": 198,
+          "average": 9
+        },
+        "judge_elapsed_ms": {
+          "covered": 22,
+          "total": 44391,
+          "average": 2017.7727272727273
+        },
+        "judge_cost_low_usd": {
+          "covered": 22,
+          "total": 0.017415996,
+          "average": 0.0007916361818181818
+        },
+        "judge_cost_high_usd": {
+          "covered": 22,
+          "total": 0.017415996,
+          "average": 0.0007916361818181818
+        },
+        "calls": {
+          "covered": 32,
+          "total": 182,
+          "average": 5.6875
+        },
+        "repairs": {
+          "covered": 32,
+          "total": 38,
+          "average": 1.1875
+        },
+        "duplicates": {
+          "covered": 32,
+          "total": 0,
+          "average": 0
+        },
+        "invalid_tool_args": {
+          "covered": 32,
+          "total": 0,
+          "average": 0
+        },
+        "invalid_candidates": {
+          "covered": 32,
+          "total": 5,
+          "average": 0.15625
+        },
+        "input_tokens": {
+          "covered": 30,
+          "total": 1228635,
+          "average": 40954.5
+        },
+        "output_tokens": {
+          "covered": 30,
+          "total": 56604,
+          "average": 1886.8
+        },
+        "cost_low_usd": {
+          "covered": 30,
+          "total": 0.095746674,
+          "average": 0.0031915558
+        },
+        "cost_high_usd": {
+          "covered": 30,
+          "total": 0.095746674,
+          "average": 0.0031915558
+        }
+      },
+      "chart": {
+        "total": 14,
+        "counts": {
+          "pass": 12,
+          "fail": 2
+        },
+        "scored": 14,
+        "pass_rate": 0.8571428571428571,
+        "blocked": 1,
+        "p95_seconds": 58.609,
+        "failures": {
+          "no_delivery": 1,
+          "wrong_amount": 1
+        },
+        "stages": {
+          "bm25": {
+            "n": 13,
+            "hit": 1,
+            "recall": 0.9743589743589743,
+            "complete": 0.9230769230769231,
+            "rr": 1.0
+          },
+          "context": {
+            "n": 13,
+            "hit": 1,
+            "recall": 0.9743589743589743,
+            "complete": 0.9230769230769231,
+            "rr": 0.9615384615384616
+          },
+          "dense": {
+            "n": 13,
+            "hit": 1,
+            "recall": 0.9743589743589743,
+            "complete": 0.9230769230769231,
+            "rr": 0.9230769230769231
+          },
+          "rerank": {
+            "n": 13,
+            "hit": 1,
+            "recall": 0.9743589743589743,
+            "complete": 0.9230769230769231,
+            "rr": 0.9615384615384616
+          },
+          "rrf": {
+            "n": 13,
+            "hit": 1,
+            "recall": 0.9743589743589743,
+            "complete": 0.9230769230769231,
+            "rr": 1.0
+          }
+        },
+        "amount": {
+          "n": 42,
+          "correct": 38,
+          "rate": 0.9047619047619048
+        },
+        "citation": {
+          "n": 42,
+          "correct": 38,
+          "rate": 0.9047619047619048
+        },
+        "trajectory": {
+          "turns": 14,
+          "recorded_turns": 14,
+          "milestones": {
+            "count": 75,
+            "n": 84,
+            "rate": 0.8928571428571429
+          },
+          "required_tools": {
+            "count": 13,
+            "n": 14,
+            "rate": 0.9285714285714286
+          },
+          "invalid_calls": {
+            "count": 0,
+            "n": 49,
+            "rate": 0.0
+          },
+          "report_match": {
+            "count": 35,
+            "n": 35,
+            "rate": 1.0
+          },
+          "problems": {},
+          "decisions": {
+            "pass": 13,
+            "repair": 10
+          },
+          "repair_success": {
+            "count": 8,
+            "n": 9,
+            "rate": 0.8888888888888888
+          }
+        },
+        "judge_calls": {
+          "covered": 14,
+          "total": 14,
+          "average": 1
+        },
+        "judge_input_tokens": {
+          "covered": 13,
+          "total": 110586,
+          "average": 8506.615384615385
+        },
+        "judge_output_tokens": {
+          "covered": 13,
+          "total": 189,
+          "average": 14.538461538461538
+        },
+        "judge_elapsed_ms": {
+          "covered": 13,
+          "total": 29206,
+          "average": 2246.6153846153848
+        },
+        "judge_cost_low_usd": {
+          "covered": 13,
+          "total": 0.01613682,
+          "average": 0.001241293846153846
+        },
+        "judge_cost_high_usd": {
+          "covered": 13,
+          "total": 0.01613682,
+          "average": 0.001241293846153846
+        },
+        "calls": {
+          "covered": 14,
+          "total": 85,
+          "average": 6.071428571428571
+        },
+        "repairs": {
+          "covered": 14,
+          "total": 10,
+          "average": 0.7142857142857143
+        },
+        "duplicates": {
+          "covered": 14,
+          "total": 0,
+          "average": 0
+        },
+        "invalid_tool_args": {
+          "covered": 14,
+          "total": 0,
+          "average": 0
+        },
+        "invalid_candidates": {
+          "covered": 14,
+          "total": 0,
+          "average": 0
+        },
+        "input_tokens": {
+          "covered": 13,
+          "total": 619385,
+          "average": 47645
+        },
+        "output_tokens": {
+          "covered": 13,
+          "total": 25437,
+          "average": 1956.6923076923076
+        },
+        "cost_low_usd": {
+          "covered": 13,
+          "total": 0.054506718,
+          "average": 0.0041928244615384615
+        },
+        "cost_high_usd": {
+          "covered": 13,
+          "total": 0.054506718,
+          "average": 0.0041928244615384615
+        }
+      },
+      "cross": {
+        "total": 57,
+        "counts": {
+          "pass": 49,
+          "fail": 5,
+          "execution_error": 3
+        },
+        "scored": 54,
+        "pass_rate": 0.9074074074074074,
+        "blocked": 0,
+        "p95_seconds": 38.594,
+        "failures": {
+          "no_delivery": 5
+        },
+        "stages": {
+          "bm25": {
+            "n": 54,
+            "hit": 1,
+            "recall": 1.0,
+            "complete": 1,
+            "rr": 1.0
+          },
+          "context": {
+            "n": 54,
+            "hit": 1,
+            "recall": 1.0,
+            "complete": 1,
+            "rr": 0.9722222222222222
+          },
+          "dense": {
+            "n": 54,
+            "hit": 1,
+            "recall": 1.0,
+            "complete": 1,
+            "rr": 0.9405864197530864
+          },
+          "rerank": {
+            "n": 54,
+            "hit": 1,
+            "recall": 1.0,
+            "complete": 1,
+            "rr": 0.9722222222222222
+          },
+          "rrf": {
+            "n": 54,
+            "hit": 1,
+            "recall": 1.0,
+            "complete": 1,
+            "rr": 0.9768518518518519
+          }
+        },
+        "amount": {
+          "n": 108,
+          "correct": 98,
+          "rate": 0.9074074074074074
+        },
+        "citation": {
+          "n": 108,
+          "correct": 98,
+          "rate": 0.9074074074074074
+        },
+        "trajectory": {
+          "turns": 54,
+          "recorded_turns": 54,
+          "milestones": {
+            "count": 211,
+            "n": 216,
+            "rate": 0.9768518518518519
+          },
+          "required_tools": {
+            "count": 54,
+            "n": 54,
+            "rate": 1.0
+          },
+          "invalid_calls": {
+            "count": 0,
+            "n": 146,
+            "rate": 0.0
+          },
+          "report_match": {
+            "count": 119,
+            "n": 119,
+            "rate": 1.0
+          },
+          "problems": {},
+          "decisions": {
+            "repair": 63,
+            "pass": 49
+          },
+          "repair_success": {
+            "count": 40,
+            "n": 45,
+            "rate": 0.8888888888888888
+          }
+        },
+        "judge_calls": {
+          "covered": 54,
+          "total": 50,
+          "average": 0.9259259259259259
+        },
+        "judge_input_tokens": {
+          "covered": 49,
+          "total": 241151,
+          "average": 4921.448979591837
+        },
+        "judge_output_tokens": {
+          "covered": 49,
+          "total": 558,
+          "average": 11.387755102040817
+        },
+        "judge_elapsed_ms": {
+          "covered": 49,
+          "total": 126142,
+          "average": 2574.326530612245
+        },
+        "judge_cost_low_usd": {
+          "covered": 49,
+          "total": 0.034588218000000004,
+          "average": 0.000705882
+        },
+        "judge_cost_high_usd": {
+          "covered": 49,
+          "total": 0.034588218000000004,
+          "average": 0.000705882
+        },
+        "calls": {
+          "covered": 54,
+          "total": 308,
+          "average": 5.703703703703703
+        },
+        "repairs": {
+          "covered": 54,
+          "total": 59,
+          "average": 1.0925925925925926
+        },
+        "duplicates": {
+          "covered": 54,
+          "total": 0,
+          "average": 0
+        },
+        "invalid_tool_args": {
+          "covered": 54,
+          "total": 0,
+          "average": 0
+        },
+        "invalid_candidates": {
+          "covered": 54,
+          "total": 3,
+          "average": 0.05555555555555555
+        },
+        "input_tokens": {
+          "covered": 53,
+          "total": 1737337,
+          "average": 32779.943396226416
+        },
+        "output_tokens": {
+          "covered": 53,
+          "total": 81120,
+          "average": 1530.566037735849
+        },
+        "cost_low_usd": {
+          "covered": 53,
+          "total": 0.142826214,
+          "average": 0.0026948342264150943
+        },
+        "cost_high_usd": {
+          "covered": 53,
+          "total": 0.142826214,
+          "average": 0.0026948342264150943
+        }
+      },
+      "directory": {
+        "total": 4,
+        "counts": {
+          "pass": 3,
+          "fail": 1
+        },
+        "scored": 4,
+        "pass_rate": 0.75,
+        "blocked": 0,
+        "p95_seconds": 24.61,
+        "failures": {
+          "no_delivery": 1
+        },
+        "stages": {},
+        "trajectory": {
+          "turns": 4,
+          "recorded_turns": 4,
+          "milestones": {
+            "count": 7,
+            "n": 8,
+            "rate": 0.875
+          },
+          "required_tools": {
+            "count": 4,
+            "n": 4,
+            "rate": 1.0
+          },
+          "invalid_calls": {
+            "count": 1,
+            "n": 5,
+            "rate": 0.2
+          },
+          "report_match": {
+            "count": 0,
+            "n": 0,
+            "rate": null
+          },
+          "problems": {
+            "repeated_call": 1
+          },
+          "decisions": {
+            "pass": 3,
+            "repair": 2
+          },
+          "repair_success": {
+            "count": 0,
+            "n": 1,
+            "rate": 0.0
+          }
+        },
+        "judge_calls": {
+          "covered": 4,
+          "total": 3,
+          "average": 0.75
+        },
+        "judge_input_tokens": {
+          "covered": 3,
+          "total": 2403,
+          "average": 801
+        },
+        "judge_output_tokens": {
+          "covered": 3,
+          "total": 27,
+          "average": 9
+        },
+        "judge_elapsed_ms": {
+          "covered": 3,
+          "total": 5563,
+          "average": 1854.3333333333333
+        },
+        "judge_cost_low_usd": {
+          "covered": 3,
+          "total": 0.00026375400000000005,
+          "average": 8.791800000000001e-05
+        },
+        "judge_cost_high_usd": {
+          "covered": 3,
+          "total": 0.00026375400000000005,
+          "average": 8.791800000000001e-05
+        },
+        "calls": {
+          "covered": 4,
+          "total": 17,
+          "average": 4.25
+        },
+        "repairs": {
+          "covered": 4,
+          "total": 1,
+          "average": 0.25
+        },
+        "duplicates": {
+          "covered": 4,
+          "total": 0,
+          "average": 0
+        },
+        "invalid_tool_args": {
+          "covered": 4,
+          "total": 0,
+          "average": 0
+        },
+        "invalid_candidates": {
+          "covered": 4,
+          "total": 0,
+          "average": 0
+        },
+        "input_tokens": {
+          "covered": 4,
+          "total": 38784,
+          "average": 9696
+        },
+        "output_tokens": {
+          "covered": 4,
+          "total": 1160,
+          "average": 290
+        },
+        "cost_low_usd": {
+          "covered": 4,
+          "total": 0.001489728,
+          "average": 0.000372432
+        },
+        "cost_high_usd": {
+          "covered": 4,
+          "total": 0.001489728,
+          "average": 0.000372432
+        }
+      },
+      "follow": {
+        "total": 24,
+        "counts": {
+          "fail": 10,
+          "pass": 14
+        },
+        "scored": 24,
+        "pass_rate": 0.5833333333333334,
+        "blocked": 3,
+        "p95_seconds": 48.563,
+        "failures": {
+          "incomplete_session": 5,
+          "no_delivery": 7,
+          "wrong_amount": 3
+        },
+        "stages": {
+          "bm25": {
+            "n": 19,
+            "hit": 0.9473684210526315,
+            "recall": 0.9473684210526315,
+            "complete": 0.9473684210526315,
+            "rr": 0.8421052631578947
+          },
+          "context": {
+            "n": 19,
+            "hit": 0.9473684210526315,
+            "recall": 0.9473684210526315,
+            "complete": 0.9473684210526315,
+            "rr": 0.8421052631578947
+          },
+          "dense": {
+            "n": 19,
+            "hit": 0.9473684210526315,
+            "recall": 0.9473684210526315,
+            "complete": 0.9473684210526315,
+            "rr": 0.7192982456140351
+          },
+          "rerank": {
+            "n": 19,
+            "hit": 0.9473684210526315,
+            "recall": 0.9473684210526315,
+            "complete": 0.9473684210526315,
+            "rr": 0.8421052631578947
+          },
+          "rrf": {
+            "n": 19,
+            "hit": 0.9473684210526315,
+            "recall": 0.9473684210526315,
+            "complete": 0.9473684210526315,
+            "rr": 0.868421052631579
+          }
+        },
+        "amount": {
+          "n": 43,
+          "correct": 35,
+          "rate": 0.813953488372093
+        },
+        "citation": {
+          "n": 43,
+          "correct": 35,
+          "rate": 0.813953488372093
+        },
+        "trajectory": {
+          "turns": 43,
+          "recorded_turns": 43,
+          "milestones": {
+            "count": 118,
+            "n": 129,
+            "rate": 0.9147286821705426
+          },
+          "required_tools": {
+            "count": 43,
+            "n": 43,
+            "rate": 1.0
+          },
+          "invalid_calls": {
+            "count": 2,
+            "n": 63,
+            "rate": 0.031746031746031744
+          },
+          "report_match": {
+            "count": 44,
+            "n": 46,
+            "rate": 0.9565217391304348
+          },
+          "problems": {
+            "wrong_report": 2
+          },
+          "decisions": {
+            "repair": 64,
+            "pass": 36
+          },
+          "repair_success": {
+            "count": 30,
+            "n": 39,
+            "rate": 0.7692307692307693
+          }
+        },
+        "judge_calls": {
+          "covered": 24,
+          "total": 37,
+          "average": 1.5416666666666667
+        },
+        "judge_input_tokens": {
+          "covered": 19,
+          "total": 112351,
+          "average": 5913.210526315789
+        },
+        "judge_output_tokens": {
+          "covered": 19,
+          "total": 324,
+          "average": 17.05263157894737
+        },
+        "judge_elapsed_ms": {
+          "covered": 20,
+          "total": 98811,
+          "average": 4940.55
+        },
+        "judge_cost_low_usd": {
+          "covered": 19,
+          "total": 0.015673482000000002,
+          "average": 0.0008249201052631579
+        },
+        "judge_cost_high_usd": {
+          "covered": 19,
+          "total": 0.015673482000000002,
+          "average": 0.0008249201052631579
+        },
+        "calls": {
+          "covered": 24,
+          "total": 240,
+          "average": 10
+        },
+        "repairs": {
+          "covered": 24,
+          "total": 58,
+          "average": 2.4166666666666665
+        },
+        "duplicates": {
+          "covered": 24,
+          "total": 0,
+          "average": 0
+        },
+        "invalid_tool_args": {
+          "covered": 24,
+          "total": 0,
+          "average": 0
+        },
+        "invalid_candidates": {
+          "covered": 24,
+          "total": 9,
+          "average": 0.375
+        },
+        "input_tokens": {
+          "covered": 23,
+          "total": 1092673,
+          "average": 47507.52173913043
+        },
+        "output_tokens": {
+          "covered": 23,
+          "total": 42770,
+          "average": 1859.5652173913043
+        },
+        "cost_low_usd": {
+          "covered": 23,
+          "total": 0.073882182,
+          "average": 0.0032122687826086956
+        },
+        "cost_high_usd": {
+          "covered": 23,
+          "total": 0.073882182,
+          "average": 0.0032122687826086956
+        }
+      },
+      "missing": {
+        "total": 12,
+        "counts": {
+          "pass": 11,
+          "fail": 1
+        },
+        "scored": 12,
+        "pass_rate": 0.9166666666666666,
+        "blocked": 0,
+        "p95_seconds": 22.766,
+        "failures": {
+          "no_delivery": 1
+        },
+        "stages": {},
+        "trajectory": {
+          "turns": 12,
+          "recorded_turns": 12,
+          "milestones": {
+            "count": 23,
+            "n": 24,
+            "rate": 0.9583333333333334
+          },
+          "required_tools": {
+            "count": 0,
+            "n": 0,
+            "rate": null
+          },
+          "invalid_calls": {
+            "count": 15,
+            "n": 27,
+            "rate": 0.5555555555555556
+          },
+          "report_match": {
+            "count": 0,
+            "n": 14,
+            "rate": 0.0
+          },
+          "problems": {
+            "unexpected_tool": 14,
+            "repeated_call": 2
+          },
+          "decisions": {
+            "pass": 11,
+            "repair": 8
+          },
+          "repair_success": {
+            "count": 6,
+            "n": 7,
+            "rate": 0.8571428571428571
+          }
+        },
+        "judge_calls": {
+          "covered": 12,
+          "total": 11,
+          "average": 0.9166666666666666
+        },
+        "judge_input_tokens": {
+          "covered": 11,
+          "total": 9615,
+          "average": 874.0909090909091
+        },
+        "judge_output_tokens": {
+          "covered": 11,
+          "total": 99,
+          "average": 9
+        },
+        "judge_elapsed_ms": {
+          "covered": 11,
+          "total": 12234,
+          "average": 1112.1818181818182
+        },
+        "judge_cost_low_usd": {
+          "covered": 11,
+          "total": 0.0010312499999999998,
+          "average": 9.374999999999999e-05
+        },
+        "judge_cost_high_usd": {
+          "covered": 11,
+          "total": 0.0010312499999999998,
+          "average": 9.374999999999999e-05
+        },
+        "calls": {
+          "covered": 12,
+          "total": 68,
+          "average": 5.666666666666667
+        },
+        "repairs": {
+          "covered": 12,
+          "total": 7,
+          "average": 0.5833333333333334
+        },
+        "duplicates": {
+          "covered": 12,
+          "total": 0,
+          "average": 0
+        },
+        "invalid_tool_args": {
+          "covered": 12,
+          "total": 0,
+          "average": 0
+        },
+        "invalid_candidates": {
+          "covered": 12,
+          "total": 0,
+          "average": 0
+        },
+        "input_tokens": {
+          "covered": 12,
+          "total": 171080,
+          "average": 14256.666666666666
+        },
+        "output_tokens": {
+          "covered": 12,
+          "total": 5869,
+          "average": 489.0833333333333
+        },
+        "cost_low_usd": {
+          "covered": 12,
+          "total": 0.006848808,
+          "average": 0.000570734
+        },
+        "cost_high_usd": {
+          "covered": 12,
+          "total": 0.006848808,
+          "average": 0.000570734
+        }
+      },
+      "multi": {
+        "total": 31,
+        "counts": {
+          "pass": 25,
+          "fail": 6
+        },
+        "scored": 31,
+        "pass_rate": 0.8064516129032258,
+        "blocked": 1,
+        "p95_seconds": 25.438,
+        "failures": {
+          "wrong_amount": 1,
+          "no_delivery": 5
+        },
+        "stages": {
+          "bm25": {
+            "n": 31,
+            "hit": 1,
+            "recall": 1.0,
+            "complete": 1,
+            "rr": 0.9301075268817204
+          },
+          "context": {
+            "n": 31,
+            "hit": 1,
+            "recall": 1.0,
+            "complete": 1,
+            "rr": 0.9596774193548387
+          },
+          "dense": {
+            "n": 31,
+            "hit": 1,
+            "recall": 1.0,
+            "complete": 1,
+            "rr": 0.8241691104594331
+          },
+          "rerank": {
+            "n": 31,
+            "hit": 1,
+            "recall": 1.0,
+            "complete": 1,
+            "rr": 0.9596774193548387
+          },
+          "rrf": {
+            "n": 31,
+            "hit": 1,
+            "recall": 1.0,
+            "complete": 1,
+            "rr": 0.917741935483871
+          }
+        },
+        "amount": {
+          "n": 62,
+          "correct": 51,
+          "rate": 0.8225806451612904
+        },
+        "citation": {
+          "n": 62,
+          "correct": 51,
+          "rate": 0.8225806451612904
+        },
+        "trajectory": {
+          "turns": 31,
+          "recorded_turns": 31,
+          "milestones": {
+            "count": 118,
+            "n": 124,
+            "rate": 0.9516129032258065
+          },
+          "required_tools": {
+            "count": 31,
+            "n": 31,
+            "rate": 1.0
+          },
+          "invalid_calls": {
+            "count": 0,
+            "n": 76,
+            "rate": 0.0
+          },
+          "report_match": {
+            "count": 54,
+            "n": 54,
+            "rate": 1.0
+          },
+          "problems": {},
+          "decisions": {
+            "repair": 34,
+            "pass": 26
+          },
+          "repair_success": {
+            "count": 17,
+            "n": 23,
+            "rate": 0.7391304347826086
+          }
+        },
+        "judge_calls": {
+          "covered": 31,
+          "total": 27,
+          "average": 0.8709677419354839
+        },
+        "judge_input_tokens": {
+          "covered": 27,
+          "total": 132394,
+          "average": 4903.481481481482
+        },
+        "judge_output_tokens": {
+          "covered": 27,
+          "total": 387,
+          "average": 14.333333333333334
+        },
+        "judge_elapsed_ms": {
+          "covered": 27,
+          "total": 52108,
+          "average": 1929.9259259259259
+        },
+        "judge_cost_low_usd": {
+          "covered": 27,
+          "total": 0.019075236,
+          "average": 0.0007064902222222222
+        },
+        "judge_cost_high_usd": {
+          "covered": 27,
+          "total": 0.019075236,
+          "average": 0.0007064902222222222
+        },
+        "calls": {
+          "covered": 31,
+          "total": 178,
+          "average": 5.741935483870968
+        },
+        "repairs": {
+          "covered": 31,
+          "total": 29,
+          "average": 0.9354838709677419
+        },
+        "duplicates": {
+          "covered": 31,
+          "total": 0,
+          "average": 0
+        },
+        "invalid_tool_args": {
+          "covered": 31,
+          "total": 0,
+          "average": 0
+        },
+        "invalid_candidates": {
+          "covered": 31,
+          "total": 2,
+          "average": 0.06451612903225806
+        },
+        "input_tokens": {
+          "covered": 31,
+          "total": 1095550,
+          "average": 35340.32258064516
+        },
+        "output_tokens": {
+          "covered": 31,
+          "total": 46428,
+          "average": 1497.6774193548388
+        },
+        "cost_low_usd": {
+          "covered": 31,
+          "total": 0.08700786,
+          "average": 0.0028067051612903227
+        },
+        "cost_high_usd": {
+          "covered": 31,
+          "total": 0.08700786,
+          "average": 0.0028067051612903227
+        }
+      },
+      "single": {
+        "total": 45,
+        "counts": {
+          "pass": 39,
+          "fail": 6
+        },
+        "scored": 45,
+        "pass_rate": 0.8666666666666667,
+        "blocked": 1,
+        "p95_seconds": 28.094,
+        "failures": {
+          "no_delivery": 5,
+          "wrong_amount": 1
+        },
+        "stages": {
+          "bm25": {
+            "n": 45,
+            "hit": 1,
+            "recall": 1.0,
+            "complete": 1,
+            "rr": 0.8417989417989418
+          },
+          "context": {
+            "n": 45,
+            "hit": 1,
+            "recall": 1.0,
+            "complete": 1,
+            "rr": 0.825925925925926
+          },
+          "dense": {
+            "n": 45,
+            "hit": 0.9777777777777777,
+            "recall": 0.9777777777777777,
+            "complete": 0.9777777777777777,
+            "rr": 0.6417019400352734
+          },
+          "rerank": {
+            "n": 45,
+            "hit": 1,
+            "recall": 1.0,
+            "complete": 1,
+            "rr": 0.825925925925926
+          },
+          "rrf": {
+            "n": 45,
+            "hit": 1,
+            "recall": 1.0,
+            "complete": 1,
+            "rr": 0.7611111111111111
+          }
+        },
+        "amount": {
+          "n": 45,
+          "correct": 40,
+          "rate": 0.8888888888888888
+        },
+        "citation": {
+          "n": 45,
+          "correct": 40,
+          "rate": 0.8888888888888888
+        },
+        "trajectory": {
+          "turns": 45,
+          "recorded_turns": 45,
+          "milestones": {
+            "count": 129,
+            "n": 135,
+            "rate": 0.9555555555555556
+          },
+          "required_tools": {
+            "count": 45,
+            "n": 45,
+            "rate": 1.0
+          },
+          "invalid_calls": {
+            "count": 0,
+            "n": 68,
+            "rate": 0.0
+          },
+          "report_match": {
+            "count": 49,
+            "n": 49,
+            "rate": 1.0
+          },
+          "problems": {},
+          "decisions": {
+            "repair": 57,
+            "pass": 40
+          },
+          "repair_success": {
+            "count": 33,
+            "n": 39,
+            "rate": 0.8461538461538461
+          }
+        },
+        "judge_calls": {
+          "covered": 45,
+          "total": 40,
+          "average": 0.8888888888888888
+        },
+        "judge_input_tokens": {
+          "covered": 40,
+          "total": 138526,
+          "average": 3463.15
+        },
+        "judge_output_tokens": {
+          "covered": 40,
+          "total": 360,
+          "average": 9
+        },
+        "judge_elapsed_ms": {
+          "covered": 40,
+          "total": 102137,
+          "average": 2553.425
+        },
+        "judge_cost_low_usd": {
+          "covered": 40,
+          "total": 0.01948962,
+          "average": 0.00048724049999999996
+        },
+        "judge_cost_high_usd": {
+          "covered": 40,
+          "total": 0.01948962,
+          "average": 0.00048724049999999996
+        },
+        "calls": {
+          "covered": 45,
+          "total": 244,
+          "average": 5.4222222222222225
+        },
+        "repairs": {
+          "covered": 45,
+          "total": 52,
+          "average": 1.1555555555555554
+        },
+        "duplicates": {
+          "covered": 45,
+          "total": 0,
+          "average": 0
+        },
+        "invalid_tool_args": {
+          "covered": 45,
+          "total": 0,
+          "average": 0
+        },
+        "invalid_candidates": {
+          "covered": 45,
+          "total": 3,
+          "average": 0.06666666666666667
+        },
+        "input_tokens": {
+          "covered": 45,
+          "total": 1167729,
+          "average": 25949.533333333333
+        },
+        "output_tokens": {
+          "covered": 45,
+          "total": 45251,
+          "average": 1005.5777777777778
+        },
+        "cost_low_usd": {
+          "covered": 45,
+          "total": 0.08602707,
+          "average": 0.0019117126666666666
+        },
+        "cost_high_usd": {
+          "covered": 45,
+          "total": 0.08602707,
+          "average": 0.0019117126666666666
+        }
+      },
+      "table": {
+        "total": 8,
+        "counts": {
+          "pass": 8
+        },
+        "scored": 8,
+        "pass_rate": 1.0,
+        "blocked": 0,
+        "p95_seconds": 27.953,
+        "failures": {},
+        "stages": {
+          "bm25": {
+            "n": 8,
+            "hit": 0.875,
+            "recall": 0.875,
+            "complete": 0.875,
+            "rr": 0.8125
+          },
+          "context": {
+            "n": 8,
+            "hit": 1,
+            "recall": 1.0,
+            "complete": 1,
+            "rr": 0.9375
+          },
+          "dense": {
+            "n": 8,
+            "hit": 1,
+            "recall": 1.0,
+            "complete": 1,
+            "rr": 0.703125
+          },
+          "rerank": {
+            "n": 8,
+            "hit": 1,
+            "recall": 1.0,
+            "complete": 1,
+            "rr": 0.9375
+          },
+          "rrf": {
+            "n": 8,
+            "hit": 1,
+            "recall": 1.0,
+            "complete": 1,
+            "rr": 0.74375
+          }
+        },
+        "amount": {
+          "n": 24,
+          "correct": 24,
+          "rate": 1
+        },
+        "citation": {
+          "n": 24,
+          "correct": 24,
+          "rate": 1
+        },
+        "trajectory": {
+          "turns": 8,
+          "recorded_turns": 8,
+          "milestones": {
+            "count": 48,
+            "n": 48,
+            "rate": 1.0
+          },
+          "required_tools": {
+            "count": 8,
+            "n": 8,
+            "rate": 1.0
+          },
+          "invalid_calls": {
+            "count": 0,
+            "n": 32,
+            "rate": 0.0
+          },
+          "report_match": {
+            "count": 24,
+            "n": 24,
+            "rate": 1.0
+          },
+          "problems": {},
+          "decisions": {
+            "pass": 8,
+            "repair": 5
+          },
+          "repair_success": {
+            "count": 5,
+            "n": 5,
+            "rate": 1.0
+          }
+        },
+        "judge_calls": {
+          "covered": 8,
+          "total": 8,
+          "average": 1
+        },
+        "judge_input_tokens": {
+          "covered": 8,
+          "total": 74198,
+          "average": 9274.75
+        },
+        "judge_output_tokens": {
+          "covered": 8,
+          "total": 72,
+          "average": 9
+        },
+        "judge_elapsed_ms": {
+          "covered": 8,
+          "total": 23750,
+          "average": 2968.75
+        },
+        "judge_cost_low_usd": {
+          "covered": 8,
+          "total": 0.010871844,
+          "average": 0.0013589805
+        },
+        "judge_cost_high_usd": {
+          "covered": 8,
+          "total": 0.010871844,
+          "average": 0.0013589805
+        },
+        "calls": {
+          "covered": 8,
+          "total": 46,
+          "average": 5.75
+        },
+        "repairs": {
+          "covered": 8,
+          "total": 5,
+          "average": 0.625
+        },
+        "duplicates": {
+          "covered": 8,
+          "total": 0,
+          "average": 0
+        },
+        "invalid_tool_args": {
+          "covered": 8,
+          "total": 0,
+          "average": 0
+        },
+        "invalid_candidates": {
+          "covered": 8,
+          "total": 0,
+          "average": 0
+        },
+        "input_tokens": {
+          "covered": 8,
+          "total": 364292,
+          "average": 45536.5
+        },
+        "output_tokens": {
+          "covered": 8,
+          "total": 16221,
+          "average": 2027.625
+        },
+        "cost_low_usd": {
+          "covered": 8,
+          "total": 0.037318992,
+          "average": 0.004664874
+        },
+        "cost_high_usd": {
+          "covered": 8,
+          "total": 0.037318992,
+          "average": 0.004664874
+        }
+      },
+      "text": {
+        "total": 16,
+        "counts": {
+          "fail": 16
+        },
+        "scored": 16,
+        "pass_rate": 0.0,
+        "blocked": 0,
+        "p95_seconds": 19.157,
+        "failures": {
+          "no_delivery": 16
+        },
+        "stages": {
+          "bm25": {
+            "n": 16,
+            "hit": 1,
+            "recall": 1.0,
+            "complete": 1,
+            "rr": 0.8697916666666666
+          },
+          "context": {
+            "n": 16,
+            "hit": 1,
+            "recall": 1.0,
+            "complete": 1,
+            "rr": 0.9375
+          },
+          "dense": {
+            "n": 16,
+            "hit": 0.9375,
+            "recall": 0.90625,
+            "complete": 0.875,
+            "rr": 0.35380704365079363
+          },
+          "rerank": {
+            "n": 16,
+            "hit": 1,
+            "recall": 1.0,
+            "complete": 1,
+            "rr": 0.9375
+          },
+          "rrf": {
+            "n": 16,
+            "hit": 1,
+            "recall": 1.0,
+            "complete": 1,
+            "rr": 0.6397569444444444
+          }
+        },
+        "citation": {
+          "n": 20,
+          "correct": 0,
+          "rate": 0
+        },
+        "trajectory": {
+          "turns": 16,
+          "recorded_turns": 16,
+          "milestones": {
+            "count": 36,
+            "n": 52,
+            "rate": 0.6923076923076923
+          },
+          "required_tools": {
+            "count": 16,
+            "n": 16,
+            "rate": 1.0
+          },
+          "invalid_calls": {
+            "count": 0,
+            "n": 29,
+            "rate": 0.0
+          },
+          "report_match": {
+            "count": 25,
+            "n": 25,
+            "rate": 1.0
+          },
+          "problems": {},
+          "decisions": {
+            "repair": 38
+          },
+          "repair_success": {
+            "count": 0,
+            "n": 16,
+            "rate": 0.0
+          }
+        },
+        "judge_calls": {
+          "covered": 16,
+          "total": 0,
+          "average": 0
+        },
+        "calls": {
+          "covered": 16,
+          "total": 75,
+          "average": 4.6875
+        },
+        "repairs": {
+          "covered": 16,
+          "total": 22,
+          "average": 1.375
+        },
+        "duplicates": {
+          "covered": 16,
+          "total": 0,
+          "average": 0
+        },
+        "invalid_tool_args": {
+          "covered": 16,
+          "total": 0,
+          "average": 0
+        },
+        "invalid_candidates": {
+          "covered": 16,
+          "total": 26,
+          "average": 1.625
+        },
+        "input_tokens": {
+          "covered": 16,
+          "total": 349957,
+          "average": 21872.3125
+        },
+        "output_tokens": {
+          "covered": 16,
+          "total": 20882,
+          "average": 1305.125
+        },
+        "cost_low_usd": {
+          "covered": 16,
+          "total": 0.023270046,
+          "average": 0.001454377875
+        },
+        "cost_high_usd": {
+          "covered": 16,
+          "total": 0.023270046,
+          "average": 0.001454377875
+        }
+      }
+    },
+    "level": {
+      "1": {
+        "total": 73,
+        "counts": {
+          "pass": 53,
+          "fail": 20
+        },
+        "scored": 73,
+        "pass_rate": 0.726027397260274,
+        "blocked": 1,
+        "p95_seconds": 27.359,
+        "failures": {
+          "no_delivery": 19,
+          "wrong_amount": 1
+        },
+        "stages": {
+          "bm25": {
+            "n": 57,
+            "hit": 1,
+            "recall": 1.0,
+            "complete": 1,
+            "rr": 0.8385547201336675
+          },
+          "context": {
+            "n": 57,
+            "hit": 1,
+            "recall": 1.0,
+            "complete": 1,
+            "rr": 0.8450292397660819
+          },
+          "dense": {
+            "n": 57,
+            "hit": 0.9649122807017544,
+            "recall": 0.9649122807017544,
+            "complete": 0.9649122807017544,
+            "rr": 0.5673245614035087
+          },
+          "rerank": {
+            "n": 57,
+            "hit": 1,
+            "recall": 1.0,
+            "complete": 1,
+            "rr": 0.8450292397660819
+          },
+          "rrf": {
+            "n": 57,
+            "hit": 1,
+            "recall": 1.0,
+            "complete": 1,
+            "rr": 0.7190545808966862
+          }
+        },
+        "amount": {
+          "n": 45,
+          "correct": 40,
+          "rate": 0.8888888888888888
+        },
+        "citation": {
+          "n": 57,
+          "correct": 40,
+          "rate": 0.7017543859649122
+        },
+        "trajectory": {
+          "turns": 73,
+          "recorded_turns": 73,
+          "milestones": {
+            "count": 183,
+            "n": 203,
+            "rate": 0.9014778325123153
+          },
+          "required_tools": {
+            "count": 61,
+            "n": 61,
+            "rate": 1.0
+          },
+          "invalid_calls": {
+            "count": 16,
+            "n": 116,
+            "rate": 0.13793103448275862
+          },
+          "report_match": {
+            "count": 63,
+            "n": 77,
+            "rate": 0.8181818181818182
+          },
+          "problems": {
+            "unexpected_tool": 14,
+            "repeated_call": 3
+          },
+          "decisions": {
+            "repair": 96,
+            "pass": 54
+          },
+          "repair_success": {
+            "count": 39,
+            "n": 59,
+            "rate": 0.6610169491525424
+          }
+        },
+        "judge_calls": {
+          "covered": 73,
+          "total": 54,
+          "average": 0.7397260273972602
+        },
+        "judge_input_tokens": {
+          "covered": 54,
+          "total": 150544,
+          "average": 2787.8518518518517
+        },
+        "judge_output_tokens": {
+          "covered": 54,
+          "total": 486,
+          "average": 9
+        },
+        "judge_elapsed_ms": {
+          "covered": 54,
+          "total": 119934,
+          "average": 2221
+        },
+        "judge_cost_low_usd": {
+          "covered": 54,
+          "total": 0.020784623999999998,
+          "average": 0.00038490044444444444
+        },
+        "judge_cost_high_usd": {
+          "covered": 54,
+          "total": 0.020784623999999998,
+          "average": 0.00038490044444444444
+        },
+        "calls": {
+          "covered": 73,
+          "total": 384,
+          "average": 5.260273972602739
+        },
+        "repairs": {
+          "covered": 73,
+          "total": 77,
+          "average": 1.0547945205479452
+        },
+        "duplicates": {
+          "covered": 73,
+          "total": 0,
+          "average": 0
+        },
+        "invalid_tool_args": {
+          "covered": 73,
+          "total": 0,
+          "average": 0
+        },
+        "invalid_candidates": {
+          "covered": 73,
+          "total": 25,
+          "average": 0.3424657534246575
+        },
+        "input_tokens": {
+          "covered": 73,
+          "total": 1604424,
+          "average": 21978.41095890411
+        },
+        "output_tokens": {
+          "covered": 73,
+          "total": 64449,
+          "average": 882.8630136986301
+        },
+        "cost_low_usd": {
+          "covered": 73,
+          "total": 0.107994504,
+          "average": 0.0014793767671232878
+        },
+        "cost_high_usd": {
+          "covered": 73,
+          "total": 0.107994504,
+          "average": 0.0014793767671232878
+        }
+      },
+      "2": {
+        "total": 114,
+        "counts": {
+          "pass": 94,
+          "fail": 17,
+          "execution_error": 3
+        },
+        "scored": 111,
+        "pass_rate": 0.8468468468468469,
+        "blocked": 2,
+        "p95_seconds": 31.469,
+        "failures": {
+          "no_delivery": 15,
+          "wrong_amount": 2
+        },
+        "stages": {
+          "bm25": {
+            "n": 110,
+            "hit": 0.990909090909091,
+            "recall": 0.9878787878787879,
+            "complete": 0.9818181818181818,
+            "rr": 0.9666666666666667
+          },
+          "context": {
+            "n": 110,
+            "hit": 1,
+            "recall": 0.996969696969697,
+            "complete": 0.990909090909091,
+            "rr": 0.9659090909090909
+          },
+          "dense": {
+            "n": 110,
+            "hit": 1,
+            "recall": 0.9924242424242424,
+            "complete": 0.9818181818181818,
+            "rr": 0.8742355371900826
+          },
+          "rerank": {
+            "n": 110,
+            "hit": 1,
+            "recall": 0.996969696969697,
+            "complete": 0.990909090909091,
+            "rr": 0.9659090909090909
+          },
+          "rrf": {
+            "n": 110,
+            "hit": 1,
+            "recall": 0.996969696969697,
+            "complete": 0.990909090909091,
+            "rr": 0.9422727272727273
+          }
+        },
+        "amount": {
+          "n": 236,
+          "correct": 211,
+          "rate": 0.8940677966101694
+        },
+        "citation": {
+          "n": 244,
+          "correct": 211,
+          "rate": 0.8647540983606558
+        },
+        "trajectory": {
+          "turns": 111,
+          "recorded_turns": 111,
+          "milestones": {
+            "count": 464,
+            "n": 488,
+            "rate": 0.9508196721311475
+          },
+          "required_tools": {
+            "count": 110,
+            "n": 111,
+            "rate": 0.990990990990991
+          },
+          "invalid_calls": {
+            "count": 0,
+            "n": 316,
+            "rate": 0.0
+          },
+          "report_match": {
+            "count": 243,
+            "n": 243,
+            "rate": 1.0
+          },
+          "problems": {},
+          "decisions": {
+            "repair": 121,
+            "pass": 96
+          },
+          "repair_success": {
+            "count": 70,
+            "n": 86,
+            "rate": 0.813953488372093
+          }
+        },
+        "judge_calls": {
+          "covered": 111,
+          "total": 99,
+          "average": 0.8918918918918919
+        },
+        "judge_input_tokens": {
+          "covered": 97,
+          "total": 558329,
+          "average": 5755.969072164949
+        },
+        "judge_output_tokens": {
+          "covered": 97,
+          "total": 1206,
+          "average": 12.43298969072165
+        },
+        "judge_elapsed_ms": {
+          "covered": 97,
+          "total": 231206,
+          "average": 2383.5670103092784
+        },
+        "judge_cost_low_usd": {
+          "covered": 97,
+          "total": 0.080672118,
+          "average": 0.0008316713195876289
+        },
+        "judge_cost_high_usd": {
+          "covered": 97,
+          "total": 0.080672118,
+          "average": 0.0008316713195876289
+        },
+        "calls": {
+          "covered": 111,
+          "total": 637,
+          "average": 5.738738738738738
+        },
+        "repairs": {
+          "covered": 111,
+          "total": 108,
+          "average": 0.972972972972973
+        },
+        "duplicates": {
+          "covered": 111,
+          "total": 0,
+          "average": 0
+        },
+        "invalid_tool_args": {
+          "covered": 111,
+          "total": 0,
+          "average": 0
+        },
+        "invalid_candidates": {
+          "covered": 111,
+          "total": 9,
+          "average": 0.08108108108108109
+        },
+        "input_tokens": {
+          "covered": 109,
+          "total": 3939690,
+          "average": 36143.94495412844
+        },
+        "output_tokens": {
+          "covered": 109,
+          "total": 177919,
+          "average": 1632.2844036697247
+        },
+        "cost_low_usd": {
+          "covered": 109,
+          "total": 0.331300932,
+          "average": 0.0030394580917431193
+        },
+        "cost_high_usd": {
+          "covered": 109,
+          "total": 0.331300932,
+          "average": 0.0030394580917431193
+        }
+      },
+      "3": {
+        "total": 113,
+        "counts": {
+          "pass": 63,
+          "fail": 50
+        },
+        "scored": 113,
+        "pass_rate": 0.5575221238938053,
+        "blocked": 3,
+        "p95_seconds": 38.0,
+        "failures": {
+          "no_delivery": 27,
+          "missing_point": 20,
+          "incomplete_session": 5,
+          "wrong_amount": 3
+        },
+        "stages": {
+          "bm25": {
+            "n": 96,
+            "hit": 0.9895833333333334,
+            "recall": 0.9895833333333334,
+            "complete": 0.9895833333333334,
+            "rr": 0.8251984126984127
+          },
+          "context": {
+            "n": 96,
+            "hit": 0.9895833333333334,
+            "recall": 0.9895833333333334,
+            "complete": 0.9895833333333334,
+            "rr": 0.8475694444444445
+          },
+          "dense": {
+            "n": 96,
+            "hit": 0.96875,
+            "recall": 0.96875,
+            "complete": 0.96875,
+            "rr": 0.711376412938913
+          },
+          "rerank": {
+            "n": 96,
+            "hit": 0.9895833333333334,
+            "recall": 0.9895833333333334,
+            "complete": 0.9895833333333334,
+            "rr": 0.8475694444444445
+          },
+          "rrf": {
+            "n": 96,
+            "hit": 0.9895833333333334,
+            "recall": 0.9895833333333334,
+            "complete": 0.9895833333333334,
+            "rr": 0.7956163194444444
+          }
+        },
+        "amount": {
+          "n": 156,
+          "correct": 119,
+          "rate": 0.7628205128205128
+        },
+        "citation": {
+          "n": 156,
+          "correct": 119,
+          "rate": 0.7628205128205128
+        },
+        "trajectory": {
+          "turns": 136,
+          "recorded_turns": 136,
+          "milestones": {
+            "count": 399,
+            "n": 460,
+            "rate": 0.8673913043478261
+          },
+          "required_tools": {
+            "count": 124,
+            "n": 124,
+            "rate": 1.0
+          },
+          "invalid_calls": {
+            "count": 19,
+            "n": 244,
+            "rate": 0.0778688524590164
+          },
+          "report_match": {
+            "count": 158,
+            "n": 174,
+            "rate": 0.9080459770114943
+          },
+          "problems": {
+            "unexpected_tool": 14,
+            "repeated_call": 3,
+            "wrong_report": 2
+          },
+          "decisions": {
+            "repair": 200,
+            "pass": 109
+          },
+          "repair_success": {
+            "count": 70,
+            "n": 119,
+            "rate": 0.5882352941176471
+          }
+        },
+        "judge_calls": {
+          "covered": 113,
+          "total": 114,
+          "average": 1.008849557522124
+        },
+        "judge_input_tokens": {
+          "covered": 89,
+          "total": 399249,
+          "average": 4485.943820224719
+        },
+        "judge_output_tokens": {
+          "covered": 89,
+          "total": 1251,
+          "average": 14.0561797752809
+        },
+        "judge_elapsed_ms": {
+          "covered": 91,
+          "total": 264012,
+          "average": 2901.230769230769
+        },
+        "judge_cost_low_usd": {
+          "covered": 89,
+          "total": 0.056347902,
+          "average": 0.0006331224943820225
+        },
+        "judge_cost_high_usd": {
+          "covered": 89,
+          "total": 0.056347902,
+          "average": 0.0006331224943820225
+        },
+        "calls": {
+          "covered": 113,
+          "total": 775,
+          "average": 6.8584070796460175
+        },
+        "repairs": {
+          "covered": 113,
+          "total": 177,
+          "average": 1.5663716814159292
+        },
+        "duplicates": {
+          "covered": 113,
+          "total": 0,
+          "average": 0
+        },
+        "invalid_tool_args": {
+          "covered": 113,
+          "total": 0,
+          "average": 0
+        },
+        "invalid_candidates": {
+          "covered": 113,
+          "total": 19,
+          "average": 0.168141592920354
+        },
+        "input_tokens": {
+          "covered": 109,
+          "total": 3950946,
+          "average": 36247.21100917431
+        },
+        "output_tokens": {
+          "covered": 109,
+          "total": 163660,
+          "average": 1501.467889908257
+        },
+        "cost_low_usd": {
+          "covered": 109,
+          "total": 0.278090124,
+          "average": 0.0025512855412844035
+        },
+        "cost_high_usd": {
+          "covered": 109,
+          "total": 0.278090124,
+          "average": 0.0025512855412844035
+        }
+      }
+    },
+    "split": {
+      "dev": {
+        "total": 214,
+        "counts": {
+          "pass": 147,
+          "fail": 64,
+          "execution_error": 3
+        },
+        "scored": 211,
+        "pass_rate": 0.6966824644549763,
+        "blocked": 5,
+        "p95_seconds": 33.75,
+        "failures": {
+          "no_delivery": 43,
+          "missing_point": 16,
+          "wrong_amount": 5,
+          "incomplete_session": 3
+        },
+        "stages": {
+          "bm25": {
+            "n": 192,
+            "hit": 0.9895833333333334,
+            "recall": 0.9878472222222222,
+            "complete": 0.984375,
+            "rr": 0.8533854166666667
+          },
+          "context": {
+            "n": 192,
+            "hit": 0.9947916666666666,
+            "recall": 0.9930555555555556,
+            "complete": 0.9895833333333334,
+            "rr": 0.9068576388888889
+          },
+          "dense": {
+            "n": 192,
+            "hit": 0.9739583333333334,
+            "recall": 0.9696180555555556,
+            "complete": 0.9635416666666666,
+            "rr": 0.782450340458153
+          },
+          "rerank": {
+            "n": 192,
+            "hit": 0.9947916666666666,
+            "recall": 0.9930555555555556,
+            "complete": 0.9895833333333334,
+            "rr": 0.9068576388888889
+          },
+          "rrf": {
+            "n": 192,
+            "hit": 0.9947916666666666,
+            "recall": 0.9930555555555556,
+            "complete": 0.9895833333333334,
+            "rr": 0.840357349537037
+          }
+        },
+        "amount": {
+          "n": 307,
+          "correct": 267,
+          "rate": 0.8697068403908795
+        },
+        "citation": {
+          "n": 327,
+          "correct": 267,
+          "rate": 0.8165137614678899
+        },
+        "trajectory": {
+          "turns": 228,
+          "recorded_turns": 228,
+          "milestones": {
+            "count": 748,
+            "n": 821,
+            "rate": 0.9110840438489647
+          },
+          "required_tools": {
+            "count": 216,
+            "n": 216,
+            "rate": 1.0
+          },
+          "invalid_calls": {
+            "count": 20,
+            "n": 484,
+            "rate": 0.04132231404958678
+          },
+          "report_match": {
+            "count": 334,
+            "n": 350,
+            "rate": 0.9542857142857143
+          },
+          "problems": {
+            "unexpected_tool": 14,
+            "repeated_call": 4,
+            "wrong_report": 2
+          },
+          "decisions": {
+            "repair": 291,
+            "pass": 185
+          },
+          "repair_success": {
+            "count": 128,
+            "n": 191,
+            "rate": 0.6701570680628273
+          }
+        },
+        "judge_calls": {
+          "covered": 211,
+          "total": 190,
+          "average": 0.9004739336492891
+        },
+        "judge_input_tokens": {
+          "covered": 171,
+          "total": 818350,
+          "average": 4785.672514619883
+        },
+        "judge_output_tokens": {
+          "covered": 171,
+          "total": 1969,
+          "average": 11.514619883040936
+        },
+        "judge_elapsed_ms": {
+          "covered": 173,
+          "total": 427234,
+          "average": 2469.5606936416184
+        },
+        "judge_cost_low_usd": {
+          "covered": 171,
+          "total": 0.11678382,
+          "average": 0.0006829463157894737
+        },
+        "judge_cost_high_usd": {
+          "covered": 171,
+          "total": 0.11678382,
+          "average": 0.0006829463157894737
+        },
+        "calls": {
+          "covered": 211,
+          "total": 1279,
+          "average": 6.061611374407583
+        },
+        "repairs": {
+          "covered": 211,
+          "total": 253,
+          "average": 1.1990521327014219
+        },
+        "duplicates": {
+          "covered": 211,
+          "total": 0,
+          "average": 0
+        },
+        "invalid_tool_args": {
+          "covered": 211,
+          "total": 0,
+          "average": 0
+        },
+        "invalid_candidates": {
+          "covered": 211,
+          "total": 41,
+          "average": 0.1943127962085308
+        },
+        "input_tokens": {
+          "covered": 206,
+          "total": 6801222,
+          "average": 33015.64077669903
+        },
+        "output_tokens": {
+          "covered": 206,
+          "total": 287758,
+          "average": 1396.883495145631
+        },
+        "cost_low_usd": {
+          "covered": 206,
+          "total": 0.5173437,
+          "average": 0.0025113771844660192
+        },
+        "cost_high_usd": {
+          "covered": 206,
+          "total": 0.5173437,
+          "average": 0.0025113771844660192
+        }
+      },
+      "holdout": {
+        "total": 86,
+        "counts": {
+          "pass": 63,
+          "fail": 23
+        },
+        "scored": 86,
+        "pass_rate": 0.7325581395348837,
+        "blocked": 1,
+        "p95_seconds": 34.625,
+        "failures": {
+          "no_delivery": 18,
+          "missing_point": 4,
+          "incomplete_session": 2,
+          "wrong_amount": 1
+        },
+        "stages": {
+          "bm25": {
+            "n": 71,
+            "hit": 1,
+            "recall": 1.0,
+            "complete": 1,
+            "rr": 0.9788732394366197
+          },
+          "context": {
+            "n": 71,
+            "hit": 1,
+            "recall": 1.0,
+            "complete": 1,
+            "rr": 0.8685446009389671
+          },
+          "dense": {
+            "n": 71,
+            "hit": 1,
+            "recall": 1.0,
+            "complete": 1,
+            "rr": 0.6558461882405544
+          },
+          "rerank": {
+            "n": 71,
+            "hit": 1,
+            "recall": 1.0,
+            "complete": 1,
+            "rr": 0.8685446009389671
+          },
+          "rrf": {
+            "n": 71,
+            "hit": 1,
+            "recall": 1.0,
+            "complete": 1,
+            "rr": 0.8403755868544601
+          }
+        },
+        "amount": {
+          "n": 130,
+          "correct": 103,
+          "rate": 0.7923076923076923
+        },
+        "citation": {
+          "n": 130,
+          "correct": 103,
+          "rate": 0.7923076923076923
+        },
+        "trajectory": {
+          "turns": 92,
+          "recorded_turns": 92,
+          "milestones": {
+            "count": 298,
+            "n": 330,
+            "rate": 0.9030303030303031
+          },
+          "required_tools": {
+            "count": 79,
+            "n": 80,
+            "rate": 0.9875
+          },
+          "invalid_calls": {
+            "count": 15,
+            "n": 192,
+            "rate": 0.078125
+          },
+          "report_match": {
+            "count": 130,
+            "n": 144,
+            "rate": 0.9027777777777778
+          },
+          "problems": {
+            "unexpected_tool": 14,
+            "repeated_call": 2
+          },
+          "decisions": {
+            "repair": 126,
+            "pass": 74
+          },
+          "repair_success": {
+            "count": 51,
+            "n": 73,
+            "rate": 0.6986301369863014
+          }
+        },
+        "judge_calls": {
+          "covered": 86,
+          "total": 77,
+          "average": 0.8953488372093024
+        },
+        "judge_input_tokens": {
+          "covered": 69,
+          "total": 289772,
+          "average": 4199.594202898551
+        },
+        "judge_output_tokens": {
+          "covered": 69,
+          "total": 974,
+          "average": 14.115942028985508
+        },
+        "judge_elapsed_ms": {
+          "covered": 69,
+          "total": 187918,
+          "average": 2723.449275362319
+        },
+        "judge_cost_low_usd": {
+          "covered": 69,
+          "total": 0.041020824,
+          "average": 0.0005945046956521739
+        },
+        "judge_cost_high_usd": {
+          "covered": 69,
+          "total": 0.041020824,
+          "average": 0.0005945046956521739
+        },
+        "calls": {
+          "covered": 86,
+          "total": 517,
+          "average": 6.011627906976744
+        },
+        "repairs": {
+          "covered": 86,
+          "total": 109,
+          "average": 1.2674418604651163
+        },
+        "duplicates": {
+          "covered": 86,
+          "total": 0,
+          "average": 0
+        },
+        "invalid_tool_args": {
+          "covered": 86,
+          "total": 0,
+          "average": 0
+        },
+        "invalid_candidates": {
+          "covered": 86,
+          "total": 12,
+          "average": 0.13953488372093023
+        },
+        "input_tokens": {
+          "covered": 85,
+          "total": 2693838,
+          "average": 31692.211764705884
+        },
+        "output_tokens": {
+          "covered": 85,
+          "total": 118270,
+          "average": 1391.4117647058824
+        },
+        "cost_low_usd": {
+          "covered": 85,
+          "total": 0.20004186,
+          "average": 0.0023534336470588234
+        },
+        "cost_high_usd": {
+          "covered": 85,
+          "total": 0.20004186,
+          "average": 0.0023534336470588234
+        }
+      }
+    },
+    "reviewed": {
+      "False": {
+        "total": 300,
+        "counts": {
+          "pass": 210,
+          "fail": 87,
+          "execution_error": 3
+        },
+        "scored": 297,
+        "pass_rate": 0.7070707070707071,
+        "blocked": 6,
+        "p95_seconds": 34.625,
+        "failures": {
+          "no_delivery": 61,
+          "missing_point": 20,
+          "wrong_amount": 6,
+          "incomplete_session": 5
+        },
+        "stages": {
+          "bm25": {
+            "n": 263,
+            "hit": 0.9923954372623575,
+            "recall": 0.991128010139417,
+            "complete": 0.9885931558935361,
+            "rr": 0.8872623574144487
+          },
+          "context": {
+            "n": 263,
+            "hit": 0.9961977186311787,
+            "recall": 0.9949302915082383,
+            "complete": 0.9923954372623575,
+            "rr": 0.8965145754119138
+          },
+          "dense": {
+            "n": 263,
+            "hit": 0.9809885931558935,
+            "recall": 0.9778200253485425,
+            "complete": 0.973384030418251,
+            "rr": 0.7482720332054933
+          },
+          "rerank": {
+            "n": 263,
+            "hit": 0.9961977186311787,
+            "recall": 0.9949302915082383,
+            "complete": 0.9923954372623575,
+            "rr": 0.8965145754119138
+          },
+          "rrf": {
+            "n": 263,
+            "hit": 0.9961977186311787,
+            "recall": 0.9949302915082383,
+            "complete": 0.9923954372623575,
+            "rr": 0.8403622729193071
+          }
+        },
+        "amount": {
+          "n": 437,
+          "correct": 370,
+          "rate": 0.8466819221967964
+        },
+        "citation": {
+          "n": 457,
+          "correct": 370,
+          "rate": 0.8096280087527352
+        },
+        "trajectory": {
+          "turns": 320,
+          "recorded_turns": 320,
+          "milestones": {
+            "count": 1046,
+            "n": 1151,
+            "rate": 0.9087749782797567
+          },
+          "required_tools": {
+            "count": 295,
+            "n": 296,
+            "rate": 0.9966216216216216
+          },
+          "invalid_calls": {
+            "count": 35,
+            "n": 676,
+            "rate": 0.051775147928994084
+          },
+          "report_match": {
+            "count": 464,
+            "n": 494,
+            "rate": 0.9392712550607287
+          },
+          "problems": {
+            "unexpected_tool": 28,
+            "repeated_call": 6,
+            "wrong_report": 2
+          },
+          "decisions": {
+            "repair": 417,
+            "pass": 259
+          },
+          "repair_success": {
+            "count": 179,
+            "n": 264,
+            "rate": 0.678030303030303
+          }
+        },
+        "judge_calls": {
+          "covered": 297,
+          "total": 267,
+          "average": 0.898989898989899
+        },
+        "judge_input_tokens": {
+          "covered": 240,
+          "total": 1108122,
+          "average": 4617.175
+        },
+        "judge_output_tokens": {
+          "covered": 240,
+          "total": 2943,
+          "average": 12.2625
+        },
+        "judge_elapsed_ms": {
+          "covered": 242,
+          "total": 615152,
+          "average": 2541.9504132231405
+        },
+        "judge_cost_low_usd": {
+          "covered": 240,
+          "total": 0.157804644,
+          "average": 0.00065751935
+        },
+        "judge_cost_high_usd": {
+          "covered": 240,
+          "total": 0.157804644,
+          "average": 0.00065751935
+        },
+        "calls": {
+          "covered": 297,
+          "total": 1796,
+          "average": 6.047138047138047
+        },
+        "repairs": {
+          "covered": 297,
+          "total": 362,
+          "average": 1.2188552188552189
+        },
+        "duplicates": {
+          "covered": 297,
+          "total": 0,
+          "average": 0
+        },
+        "invalid_tool_args": {
+          "covered": 297,
+          "total": 0,
+          "average": 0
+        },
+        "invalid_candidates": {
+          "covered": 297,
+          "total": 53,
+          "average": 0.17845117845117844
+        },
+        "input_tokens": {
+          "covered": 291,
+          "total": 9495060,
+          "average": 32629.072164948455
+        },
+        "output_tokens": {
+          "covered": 291,
+          "total": 406028,
+          "average": 1395.2852233676977
+        },
+        "cost_low_usd": {
+          "covered": 291,
+          "total": 0.71738556,
+          "average": 0.002465242474226804
+        },
+        "cost_high_usd": {
+          "covered": 291,
+          "total": 0.71738556,
+          "average": 0.002465242474226804
+        }
+      }
+    },
+    "tags": {
+      "hard_negative": {
+        "total": 45,
+        "counts": {
+          "pass": 16,
+          "fail": 29
+        },
+        "scored": 45,
+        "pass_rate": 0.35555555555555557,
+        "blocked": 0,
+        "p95_seconds": 32.235,
+        "failures": {
+          "no_delivery": 9,
+          "missing_point": 20
+        },
+        "stages": {
+          "bm25": {
+            "n": 45,
+            "hit": 1,
+            "recall": 1.0,
+            "complete": 1,
+            "rr": 0.7572486772486773
+          },
+          "context": {
+            "n": 45,
+            "hit": 1,
+            "recall": 1.0,
+            "complete": 1,
+            "rr": 0.7896296296296297
+          },
+          "dense": {
+            "n": 45,
+            "hit": 0.9777777777777777,
+            "recall": 0.9777777777777777,
+            "complete": 0.9777777777777777,
+            "rr": 0.6044548661215328
+          },
+          "rerank": {
+            "n": 45,
+            "hit": 1,
+            "recall": 1.0,
+            "complete": 1,
+            "rr": 0.7896296296296297
+          },
+          "rrf": {
+            "n": 45,
+            "hit": 1,
+            "recall": 1.0,
+            "complete": 1,
+            "rr": 0.6940740740740741
+          }
+        },
+        "amount": {
+          "n": 45,
+          "correct": 36,
+          "rate": 0.8
+        },
+        "citation": {
+          "n": 45,
+          "correct": 36,
+          "rate": 0.8
+        },
+        "trajectory": {
+          "turns": 45,
+          "recorded_turns": 45,
+          "milestones": {
+            "count": 106,
+            "n": 135,
+            "rate": 0.7851851851851852
+          },
+          "required_tools": {
+            "count": 45,
+            "n": 45,
+            "rate": 1.0
+          },
+          "invalid_calls": {
+            "count": 0,
+            "n": 63,
+            "rate": 0.0
+          },
+          "report_match": {
+            "count": 50,
+            "n": 50,
+            "rate": 1.0
+          },
+          "problems": {},
+          "decisions": {
+            "repair": 77,
+            "pass": 36
+          },
+          "repair_success": {
+            "count": 16,
+            "n": 45,
+            "rate": 0.35555555555555557
+          }
+        },
+        "judge_calls": {
+          "covered": 45,
+          "total": 40,
+          "average": 0.8888888888888888
+        },
+        "judge_input_tokens": {
+          "covered": 36,
+          "total": 141737,
+          "average": 3937.1388888888887
+        },
+        "judge_output_tokens": {
+          "covered": 36,
+          "total": 594,
+          "average": 16.5
+        },
+        "judge_elapsed_ms": {
+          "covered": 37,
+          "total": 102391,
+          "average": 2767.324324324324
+        },
+        "judge_cost_low_usd": {
+          "covered": 36,
+          "total": 0.020092854,
+          "average": 0.0005581348333333333
+        },
+        "judge_cost_high_usd": {
+          "covered": 36,
+          "total": 0.020092854,
+          "average": 0.0005581348333333333
+        },
+        "calls": {
+          "covered": 45,
+          "total": 259,
+          "average": 5.7555555555555555
+        },
+        "repairs": {
+          "covered": 45,
+          "total": 69,
+          "average": 1.5333333333333334
+        },
+        "duplicates": {
+          "covered": 45,
+          "total": 0,
+          "average": 0
+        },
+        "invalid_tool_args": {
+          "covered": 45,
+          "total": 0,
+          "average": 0
+        },
+        "invalid_candidates": {
+          "covered": 45,
+          "total": 4,
+          "average": 0.08888888888888889
+        },
+        "input_tokens": {
+          "covered": 44,
+          "total": 1332643,
+          "average": 30287.340909090908
+        },
+        "output_tokens": {
+          "covered": 44,
+          "total": 54066,
+          "average": 1228.7727272727273
+        },
+        "cost_low_usd": {
+          "covered": 44,
+          "total": 0.09347397,
+          "average": 0.002124408409090909
+        },
+        "cost_high_usd": {
+          "covered": 44,
+          "total": 0.09347397,
+          "average": 0.002124408409090909
+        }
+      }
+    }
+  }
+}

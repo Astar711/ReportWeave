@@ -43,6 +43,8 @@ class ReportSearch:
     fits: Callable[[Sequence[Chunk]], bool]
 
     checkpoint: Callable[[], None] = lambda: None
+    # 仅离线实验注入观察器，线上不复制候选或上传原文。
+    observe_ranks: Callable | None = None
 
     @obs.observed("rag.search", "RETRIEVER", count=True)
     def __call__(self, *, index_version_id: str, document_version_id: str, query: str,
@@ -71,6 +73,13 @@ class ReportSearch:
         self.checkpoint()
         result = obs.observed("rag.evidence", "CHAIN", count=True)(assemble_evidence)(ranked, doc, limit=request.limit, expand=self.settings.expand_neighbors,
                                    fits=self.fits)
+        if self.observe_ranks:
+            stages = {channel: [doc.get(h.chunk_id) for h in sorted(hits, key=lambda x: x.rank)
+                                if h.channel == channel] for channel in ("bm25", "dense")}
+            stages["rrf"] = chunks
+            if self.reranker is not None:
+                stages["rerank"] = [item.chunk for item in ranked]
+            self.observe_ranks(request, {**stages, "context": result})
         logger.info("online index=%s recall=%d fused=%d rerank=%s returned=%d elapsed_ms=%.1f",
                     request.index_version_id, len(hits), len(fused), self.reranker is not None,
                     len(result), (monotonic() - start) * 1000)

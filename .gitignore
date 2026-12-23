@@ -47,6 +47,14 @@ dist/
 .envrc
 /docs/HANDOFF.md
 /docs/agent笔记.md
+/docs/智能体性能评估.md
+
+# 本地运行快照与模型缓存。正式基线摘要保存在 baselines/
+*.pending
+/.hf_cache/
+/.cache/
+/baselines/**/sources.zip
+/baselines/**/turns.csv
 /web/.vite/
 /web/playwright-report/
 /web/test-results/

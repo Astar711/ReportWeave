@@ -113,3 +113,47 @@ def test_comparative_disclosure(sample, prior_value, company, expected):
     else:
         assert not delivery.computation_records and "999%" not in delivery.text
         assert "限制：" in delivery.text and len(delivery.table) == 2
+
+@pytest.mark.parametrize("fault", ["scope", "unit", "position", "missing", "year", None])
+def test_combined_income_columns(sample, fault):
+    """四列报表只提取合并金额，错位、缺列和单位不明一律拒绝。"""
+    from reportweave.rag.offline.chunking.rows import income_rows
+
+    parent, _ = sample
+    box = (10., 50., 300., 62.)
+
+    def word(text, right):
+        """模拟按坐标排序的 PDF 文字。"""
+        return (right-20, 50., right, 62., text)
+
+    years = ["2024年度", "2023年度"] * 2
+    labels = ["合并", "合并", "公司", "公司"]
+    values = ["1,234", "1,023", "8,000", "7,500"]
+    unit = "人民币千元"
+    if fault == "scope":
+        labels.reverse()
+    if fault == "unit":
+        unit = "人民币元"
+    if fault == "year":
+        years.reverse()
+    if fault == "missing":
+        values.pop(0)
+    columns = [100, 160, 220, 280]
+    amounts = [word(x, pos) for x, pos in zip(values, columns)]
+    if fault == "position":
+        amounts[0] = word(values[0], 70)
+    lines = [
+        ("2024年度合并及公司利润表", set(), box, []),
+        (f"(除特别注明外，金额单位为{unit})", set(), box, []),
+        ("项目附注"+"".join(years), set(), box, [word(x,r) for x,r in zip(years,columns)]),
+        ("".join(labels), set(), box, [word(x,r) for x,r in zip(labels,columns)]),
+        ("其中：营业收入"+"".join(values), set(), box, [word("其中：营业收入",40), *amounts]),
+    ]
+    rows = list(income_rows(parent, 2024, 6, lines))
+    if fault:
+        assert not rows
+        return
+    row, = rows
+    assert row.row_evidence.amounts == ("1,234,000.00", "1,023,000.00")
+    assert "合并2024年度：1,234" in row.text and "8,000" not in row.text
+    assert row.sources[0].bbox == box

@@ -1,6 +1,6 @@
 # ReportWeave 开发记录
 
-[后端源码导读](BACKEND_GUIDE.md) · [重构映射](#业务命名与职责重构) · [联调与复测](#联调与复测) · [FastAPI 五阶段](#fastapi-与用户登录开发记录) · [工作台三阶段](#前端工作台开发计划) · [可观测性](#agent-可观测性) · [离线 RAG](#rag-离线任务与完成记录) · [Agent](#agent-工具与运行时) · [在线 RAG](#rag-在线实现与学习顺序) · [待办](#待办)
+[后端源码导读](BACKEND_GUIDE.md) · [重构映射](#业务命名与职责重构) · [联调与复测](#联调与复测) · [FastAPI 五阶段](#fastapi-与用户登录开发记录) · [工作台三阶段](#前端工作台开发计划) · [可观测性](#agent-可观测性) · [年报问答评估](#年报问答评估) · [离线 RAG](#rag-离线任务与完成记录) · [Agent](#agent-工具与运行时) · [在线 RAG](#rag-在线实现与学习顺序) · [待办](#待办)
 
 设计约束见 [SPEC](SPEC.md)。本页记录文件变更与验收证据。源码路径相对 `src/reportweave/`，配置、测试与迁移路径相对项目根目录。
 
@@ -14,9 +14,46 @@
 | 4 | FastAPI | 接入登录、授权、限流、并发隔离与 SSE。 | 五阶段已实现 |
 | 5 | 前端 | Vue 工作台支持多会话、计算和图表追溯、原文阅读、员工与知识库管理。 | 3/3 完成 |
 | 6 | Agent 可观测性 | 问答链路、失败归因、用量与评估样本。 | 3/3 首版已实现 |
-| 7 | RAG 评估 | 建立覆盖六份年报的标注题集，对照检索和编排策略，产出可复现的逐题结果和指标。 | 待开发 |
+| 7 | 年报问答评估 | 共享原页事实，检索与 Agent 分层评分、对照回归。 | 3/3 首版已实现 |
 | 8 | 按需优化 | 根据失败样例和消融实验选择增强方案。 | 待开发 |
 | 9 | LangChain 迁移 | 保留手写基线，同题回归。 | 待开发 |
+
+## 年报问答评估
+
+目录为 `src/reportweave/evaluation/`，保留已有 online.py 小样本审计。
+
+- [x] 第一阶段。题库 `dataset.py` 的 extract_facts、build_cases、build、load，`assist.py` 的 paraphrase。执行 `runners.py` 的 capture、run_search、run_agent，`rag/online/report_search.py` 增加可选排名采集。题库放在 evaluation_data/。
+- [x] 第二阶段。`grading.py` 的 supports、retrieval_scores、cited、derived_errors、grade_turn、invalid_candidate、grade，独立核对证据、金额、计算、展示、权限及多轮。`assist.py` 的 judge 辅助定性复核。
+- [x] 第三阶段。`experiment.py` 的 run、rescore 固定版本与断点，`report.py` 的 summarize、write_report、compare 输出分组与回归，`__main__.py` 的 main 提供命令行。`tests/test_annual_evaluation.py` 覆盖评分与执行边界。
+
+验收记录见[评估指南](evaluation.md)。默认 pytest 316 通过、66 跳过，其中新增 20 项通过。六份 PDF 重建与已存标注一致。58 题真实检索对照已跑完，K=5 时完整命中从 51 题上升到 54 题。另用 DeepSeek 验证一条待审改写及 5 道 Agent 题，4 题通过。已验证离线重评与配对比较。语义复核仅做模拟测试。
+
+- [x] 核验器与行为评估。新增 `evaluation/verifier_audit.py` 的 probes、confusion、audit 及 verify 命令。新增 `trajectory.py` 的 inspect_calls、assess_turn、aggregate。由 grading.grade 和 report.summarize 接入运行与重评，runners.measure_judge 隔离评审费用。新测试 `tests/test_trajectory_audit.py`，默认回归 323 通过、66 跳过。
+- [x] 首轮受控核验误拦 0/16，误放 0/144。已有 agent-scenarios 快照共四轮，里程碑 12/13，修复成功 2/3。旧 agent-smoke 两轮缺动作明细，不纳入参数分母。
+- [x] [全量 DeepSeek 基线 V1](baseline-v1.md)。80 题、88 轮、487 次真实模型请求，68 题通过，12 题未交付。快照副本离线重评结果一致。
+- [ ] 人工复核 80 题及等价原页，补充独立盲测题。优化前优先核对非数值问题契约和单金额题多次修复，保留原始 V1。
+- [ ] 回归 text-01 的人名误入金额字段问题；排查 text-04、05、06、08 的茅台负责人原文排名。保留当前基线，修复后再同题比较。
+
+### 评估配置与扩容准备
+
+- [x] `infrastructure/companies.py` 的 companies、company_names 读取企业注册表，`interfaces/runtime.py` 的 build_chat 支持注入题库企业名称。
+- [x] `evaluation/sources.py` 的 inputs、extract_facts 读取清单并核对原页和比较列。`generation.py` 的 build_cases 展开规则和数值变异。`dataset.py` 的 build、load、validate_bank 管理版本、来源与事实划分。
+- [x] `experiment.py` 的 select_versions 限定报告范围，`runners.py` 传递权限和来源，`grading.py` 按题库检查目录、事实和分析题，`report.py` 按标签汇总，`verifier_audit.py` 从事实构建探针。
+- [x] `__main__.py` 支持指定配置、题库与筛选条件，`assist.py` 支持生成待审分析题草稿。DeepSeek 草稿仅做模拟测试。
+- [x] `tests/test_evaluation_configuration.py` 覆盖新企业、指标、年份缺口和索引变化等。默认测试 328 通过、66 跳过。V1 重建文件逐字节一致，核验探针 160 条。原快照副本离线重评 68 通过、12 失败，逐题状态与错误一致，原件校验和未变。
+- [ ] 按[扩容步骤](evaluation.md#扩容步骤)准备新原件和标注，单独生成并审核新版题库，再跑真实评估。
+
+### V2 首轮扩容
+
+- [x] 系统 v1.0.0 冻结 300 题优化基线。检索与 Agent 的清单、指标和精简逐题结果见 [baselines/v1.0.0](../baselines/v1.0.0/)，80 题旧基线保留。
+
+- [x] 从巨潮资讯网新增美的集团和格力电器 2023 至 2025 年年报共 6 份，原件共 12 份。出处及哈希见 configs/evaluation-v2/downloads.json。sources.py、grading.py 和 verifier_audit.py 适配合并与公司四列千元表、人民币元及附注编号。
+- [x] 运行 `python -m reportweave.evaluation build evaluation_data_v2 --config configs/evaluation-v2`。57 条事实，300 题（L1 73、L2 114、L3 113，含 45 道数值变异题）。450 条受控核验探针通过，32 项评估测试通过。
+- [x] MinerU 新增 6 份、1,578 页。登记 6 份新原件并复用原有 6 份，使用 evaluation/parsing/audit.py 清洗巡检，报告在 artifacts/expansion/clean/report.md。按 section:500、overlap:40、rows:8 切分。
+- [x] 首轮 verify-rows 在新增资料上未提取到金额行。parsing/table_provenance.py 保留可选文字坐标，chunking/rows.py 的 income_rows 复核编制单位双列和合并、公司并列四列表。原表保留为定位用途，千元原值和元换算值同时保留。tests/test_row_evidence.py 覆盖错列、缺列、年度、单位和口径。artifacts/chunks/rows-v5 共 14,997 块，含 138 条核验行，45 个金额事实均匹配对应原页。
+- [x] 已切换默认索引 9152279c12f046caa8cdd63be02fe84a，保留旧版本 b1b1d32e1df3448491e06898a4bddf58。SQLite FTS5、Qdrant 各 14,997 条，24 组过滤和 24 条回链抽检通过。逐份营业收入检索 Top 5 最终上下文 12/12 通过。见 artifacts/expansion/audit.json 与 search/metrics.json。默认回归 334 通过、66 跳过。
+- [x] [V2 全量真实评估](baseline-v2.md) 已完成首跑，独立检索 233/248，Agent 210/300，含 3 个执行异常。原始快照及校验和已核对。
+- [ ] 人工审核题库和千元四列表引用，复核 6 个金额阻断项，单独复测 3 个异常，优先处理错误前提判断和负责人题未交付。
 
 ## 业务命名与职责重构
 

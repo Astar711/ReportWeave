@@ -1,6 +1,6 @@
-# ReportWeave
+# ReportWeave v1.0.0
 
-面向 A 股年报跨期核验的 Agentic RAG 项目。首批语料是贵州茅台（600519）和五粮液（000858）2023–2025 年年报。每条证据块绑定归档版本和 PDF 原页，便于核验金额、年度、单位及报表口径。
+面向 A 股年报跨期核验的 Agentic RAG 项目。当前语料覆盖贵州茅台、五粮液、美的集团和格力电器 2023–2025 年的 12 份年报。每条证据块绑定归档版本和 PDF 原页，便于核验金额、年度、单位及报表口径。
 
 ## 系统概览
 
@@ -13,7 +13,20 @@ ReportWeave 面向单企业知识库。管理员创建员工、管理知识库�
 | FastAPI 与工作台 | PostgreSQL 会话和权限、后台调度、SSE 进度重连、Vue 3 多会话与证据追溯 |
 | 可观测性 | OpenTelemetry、OpenInference、Phoenix 追踪，失败归因、Token 统计和单题回归 |
 
-完整评估题集与批量对照实验仍在规划中。详见 [设计规格](docs/SPEC.md)、[开发记录](docs/TASKS.md)、[后端导读](docs/BACKEND_GUIDE.md) 和 [可观测性指南](docs/OBSERVABILITY.md)。
+[年报评估](docs/evaluation.md)保留 80 题历史集与 300 题主评估集，可执行检索对照、Agent 回放与离线重评。详见 [设计规格](docs/SPEC.md)、[开发记录](docs/TASKS.md)、[后端导读](docs/BACKEND_GUIDE.md) 和 [可观测性指南](docs/OBSERVABILITY.md)。
+
+## V1 优化基线
+
+系统 **v1.0.0** 使用 [V2 题库](evaluation_data_v2/) 和 DeepSeek V4 Flash。后续优化以这次首跑为准。[基线分析](docs/baseline-v2.md) · [指标与逐题结果](baselines/v1.0.0/)
+
+| 指标 | 首跑结果 |
+| --- | --- |
+| 独立检索 Top 5 | 233/248 题证据齐全（93.95%），事实召回率 96.03%，P95 0.844 秒 |
+| Agent 端到端 | 210/300 通过（70.00%），87 题失败，3 题执行异常 |
+| Agent 已评分样本 | 210/297 通过（70.71%），P95 34.625 秒 |
+| 模型调用 | 1,799 次，291 题有完整费用统计，合计约 0.72 美元 |
+
+题库待人工复核。6 个金额阻断项涉及补充金额误判和跨年列报差异，原分数保留。80 题历史集用于旧版回归。新实验使用单独目录，注明题库、评分器和语料版本。
 
 ## 首次配置
 
@@ -39,7 +52,7 @@ uv run --no-sync reportweave accounts bootstrap-admin <用户UUID>
 
 ## 启动工作台（Windows PowerShell）
 
-适用于本机已配置好 CUDA、DeepSeek、前端依赖、六份年报索引和 Phoenix 的环境。日常启动无需重新解析或建索引。先打开 Docker Desktop，等引擎就绪，再从仓库根目录打开两个 PowerShell 终端。
+适用于本机已配置好 CUDA、DeepSeek、前端依赖、12 份年报索引和 Phoenix 的环境。日常启动无需重新解析或建索引。先打开 Docker Desktop，等引擎就绪，再从仓库根目录打开两个 PowerShell 终端。
 
 **终端 1 · 启动数据库、检索、追踪和 FastAPI**
 
@@ -125,4 +138,4 @@ $paths = (Get-ChildItem artifacts/chunks/rows-next/*.json).FullName
 ./scripts/online.ps1 search-audit --rows --index <版本ID>
 ```
 
-原表格继续用于定位。通过 PDF 同页校验的年度行独立入库，保留父块 ID 和原行坐标。引文为结构化渲染的行，分隔符和年度标签由程序补入。当前只接受明确的元单位、合并或母公司口径、两个有序年度及可一一核对的金额。没有明示币种时不推定币种。跨页、歧义和不完整行继续仅供定位。
+原表格继续用于定位。通过 PDF 同页校验的年度行独立入库，保留父块 ID 和原行坐标。引文为结构化渲染的行，分隔符和年度标签由程序补入。支持明确元单位的双年度表及部分合并与公司并列的四列利润表。四列表核对列位置后保留合并列千元原值及换算元值。没有明示币种时不推定币种。跨页、歧义和不完整行继续仅供定位。
