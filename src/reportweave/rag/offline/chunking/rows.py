@@ -7,7 +7,8 @@ from pathlib import Path
 
 import pymupdf
 
-from reportweave.domain.chunks import Chunk, RowEvidence
+from reportweave.domain.chunks import Chunk, RowEvidence, TableChunkContent
+from reportweave.domain.parsed_documents import SourceLocation, TableCell
 from reportweave.rag.offline.parsing.table_provenance import page_text_rows
 
 
@@ -94,10 +95,77 @@ def verified_rows(chunk: Chunk, year: int, lines: list) -> list[Chunk]:
     return result
 
 
+def income_rows(chunk, year, page, lines):
+    """从 PDF 文字层复核带编制单位的双列和合并、公司并列的四列利润表。"""
+    texts = [compact(line[0]) for line in lines]
+    pair = f"{year}年度{year-1}年度"
+    combined = f"{year}年度合并及公司利润表" in texts
+    title = f"{year}年度合并及公司利润表" if combined else "合并利润表"
+    header = "项目附注" + pair * (2 if combined else 1)
+    if texts.count(title) != 1 or texts.count(header) != 1:
+        return
+    start, end = texts.index(title), texts.index(header)
+    if combined:
+        if (texts[start+1:end] != ["(除特别注明外，金额单位为人民币千元)"]
+                or texts[end+1:end+2] != ["合并合并公司公司"]):
+            return
+    elif (end != start+3 or texts[start+1] != f"{year}年1-12月"
+          or not re.fullmatch(r"编制单位:[^:]+单位:人民币元", texts[end-1])):
+        return
+    # 逐列核对位置，防止空列、附注编号或公司口径被当成合并金额。
+    anchors = [w[2] if combined else w[0] for w in lines[end][3] if w[4].rstrip("年度") in (str(year), str(year-1))]
+    count = 4 if combined else 2
+    if len(anchors) != count:
+        return
+    if combined:
+        scopes = lines[end+1][3]
+        if len(scopes) != 4 or any(abs(w[2]-x) > 6 for x, w in zip(anchors, scopes)):
+            return
+    parents = {compact(c.text) for c in chunk.table.cells if c.source.pdf_page == page}
+    for i in range(end+1, min(end+25, len(lines))):
+        text, _, box, words = lines[i]
+        if "单位:" in texts[i] or texts[i].startswith("项目") or texts[i].endswith("利润表"):
+            break
+        label = words[0][4]
+        if compact(label) not in parents or texts.count(compact(text)) != 1:
+            continue
+        if not re.fullmatch(r"(一、营业总收入|其中:营业收入|其中:营业成本|销售费用|管理费用)", compact(label)):
+            continue
+        if len(words) not in (count+1, count+2):
+            continue
+        if len(words) == count+2 and not re.fullmatch(r"十八\(\d+\)" if combined else r"五、\d+", words[1][4]):
+            continue
+        numbers = words[-count:]
+        pattern = r"\d{1,3}(?:,\d{3})+" + ("" if combined else r"\.\d{2}")
+        if not all(re.fullmatch(pattern, w[4]) and (abs(w[2]-x) <= 5 if combined else w[0]-5 <= x <= w[2]+5)
+                   for x, w in zip(anchors, numbers)):
+            continue
+        source = SourceLocation(pdf_page=page, bbox=box)
+        raw = tuple(w[4] for w in numbers[:2])
+        amounts = tuple(f"{int(v.replace(',', ''))*1000:,.2f}" for v in raw) if combined else raw
+        row = RowEvidence(parent_chunk_id=chunk.chunk_id, label=label, years=(year,year-1),
+                          amounts=amounts, scope="合并", source=source)
+        # 保留千元原文，给现有核验器另列确定换算后的元值。
+        content = f"{title}（合并口径）\n"
+        if combined:
+            content += f"原表人民币千元 {label} | 合并{year}年度：{raw[0]} | 合并{year-1}年度：{raw[1]}\n"
+        content += f"单位：人民币元\n{label} | {year}年度：{amounts[0]} | {year-1}年度：{amounts[1]}"
+        cells = tuple(TableCell(row_index=i, column_index=j, text=w[4], source=source, row_source=source)
+                      for j,w in enumerate(words[:-2] if combined else words))
+        table = TableChunkContent(title=title, unit="元", currency="人民币", cells=cells,
+                                  title_source=SourceLocation(pdf_page=page,bbox=lines[start][2]),
+                                  unit_source=SourceLocation(pdf_page=page,bbox=lines[end-1][2]))
+        key = sha256(("income-row-v1:"+row.model_dump_json()+content).encode()).hexdigest()
+        yield Chunk(chunk_id=key, document_version_id=chunk.document_version_id, kind="table",
+                    text=content, section_path=chunk.section_path, sources=(source,), usage="evidence",
+                    table=table, row_evidence=row)
+
+
 def enrich(chunks: tuple[Chunk, ...], pdf: Path, year: int) -> tuple[Chunk, ...]:
     """原块顺序不变，衍生行附在对应表块之后。每个 PDF 页只解析一次。"""
-    if not any(c.table and c.table.metadata and c.table.metadata.statement_type for c in chunks):
+    if not any(chunk.table for chunk in chunks):
         return chunks
+    seen = set()
     pages, result = {}, []
     with pymupdf.open(pdf) as doc:
         for chunk in chunks:
@@ -105,10 +173,20 @@ def enrich(chunks: tuple[Chunk, ...], pdf: Path, year: int) -> tuple[Chunk, ...]
                 raise ValueError("输入已包含核验行，请使用未增强的原始切分产物")
             result.append(chunk)
             t = chunk.table
+            if t and chunk.usage == "reference_only":
+                for page in sorted({c.source.pdf_page for c in t.cells if c.text.strip().endswith(
+                        ("营业收入","营业总收入","营业成本","销售费用","管理费用"))}):
+                    if page not in pages:
+                        pages[page] = page_text_rows(doc[page-1], include_words=True)
+                    for item in income_rows(chunk, year, page, pages[page]):
+                        anchor = (page, item.row_evidence.label)
+                        if anchor not in seen:
+                            result.append(item)
+                            seen.add(anchor)
             if not t or not t.metadata or not t.metadata.statement_type or not t.title_source:
                 continue
             page = t.title_source.pdf_page
             if page not in pages:
-                pages[page] = page_text_rows(doc[page-1])
+                pages[page] = page_text_rows(doc[page-1], include_words=True)
             result.extend(verified_rows(chunk, year, pages[page]))
     return tuple(result)

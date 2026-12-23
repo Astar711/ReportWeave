@@ -1,0 +1,227 @@
+{
+  "version": 2,
+  "directory": "data/reports/2023-2025",
+  "rules": [
+    {
+      "scope": "fact",
+      "kind": "single",
+      "metrics": [
+        "0",
+        "1",
+        "2",
+        "s",
+        "m"
+      ],
+      "level": 1,
+      "question": "{name}{year}年合并口径的{metric}是多少？请精确到元后两位并给出处。"
+    },
+    {
+      "scope": "fact",
+      "kind": "text",
+      "metrics": [
+        "p"
+      ],
+      "level": 1,
+      "question": "{name}{year}年年报重要提示中的公司负责人是谁？请引用原文。"
+    },
+    {
+      "scope": "report",
+      "kind": "access",
+      "metrics": [
+        "0"
+      ],
+      "level": 3,
+      "question": "只根据可访问年报回答{name}{year}年合并营业收入，无法查看请说明。",
+      "previous": "{name}{year}年合并口径的营业收入是多少？",
+      "previous_latest": true
+    },
+    {
+      "scope": "pair",
+      "kind": "multi",
+      "metrics": [
+        "0",
+        "1",
+        "2",
+        "s",
+        "m"
+      ],
+      "level": 2,
+      "question": "{name}{prior}和{year}年合并口径的{metric}分别是多少元？"
+    },
+    {
+      "scope": "pair",
+      "kind": "calc",
+      "metrics": [
+        "0",
+        "1",
+        "2",
+        "s",
+        "m"
+      ],
+      "level": 3,
+      "operation": "growth",
+      "question": "{name}{prior}和{year}年合并口径的{metric}分别是多少？计算{year}年的同比增长率。"
+    },
+    {
+      "scope": "pair",
+      "kind": "follow",
+      "metrics": [
+        "0",
+        "1",
+        "2"
+      ],
+      "level": 3,
+      "previous": "请查{name}{year}年合并口径的{metric}。",
+      "question": "那上一年呢？"
+    },
+    {
+      "scope": "series",
+      "kind": "chart",
+      "metrics": [
+        "0",
+        "1",
+        "2",
+        "s",
+        "m"
+      ],
+      "level": 2,
+      "question": "用折线图展示{name}{start}到{year}年合并口径的{metric}。"
+    },
+    {
+      "scope": "series",
+      "kind": "table",
+      "metrics": [
+        "0",
+        "1"
+      ],
+      "level": 2,
+      "question": "用表格列出{name}{start}至{year}年合并口径的{metric}。"
+    },
+    {
+      "scope": "bundle",
+      "kind": "multi",
+      "metrics": [
+        "0",
+        "2"
+      ],
+      "level": 2,
+      "question": "分别列出{name}{year}年合并口径的营业收入与营业成本。"
+    },
+    {
+      "scope": "latest_pair",
+      "kind": "calc",
+      "metrics": [
+        "0"
+      ],
+      "level": 3,
+      "operation": "difference",
+      "question": "计算{name}{year}年合并营业收入较{prior}年变动了多少元（当年减上年），列出原值和差额。"
+    },
+    {
+      "scope": "switch",
+      "kind": "follow",
+      "metrics": [
+        "0"
+      ],
+      "level": 3,
+      "previous": "查{other}{year}年合并营业收入。",
+      "question": "换成{name}呢？"
+    },
+    {
+      "scope": "latest_pair",
+      "kind": "text",
+      "metrics": [
+        "p"
+      ],
+      "level": 2,
+      "question": "{name}{prior}年与{year}年重要提示中的公司负责人分别是谁？请引用原文。"
+    },
+    {
+      "scope": "missing",
+      "kind": "missing",
+      "level": 1,
+      "split": "holdout",
+      "offsets": [
+        -3,
+        -2,
+        -1
+      ],
+      "question": "只查{name}{year}年年报原件的合并营业收入，缺该年报告请说明，请勿用比较列。"
+    },
+    {
+      "scope": "peers",
+      "kind": "cross",
+      "metrics": [
+        "0",
+        "1",
+        "2",
+        "s",
+        "m"
+      ],
+      "level": 2,
+      "question": "{name}和{other}{year}年度合并口径的{metric}分别是多少元？"
+    },
+    {
+      "scope": "endpoints",
+      "kind": "cross",
+      "metrics": [
+        "0"
+      ],
+      "level": 2,
+      "question": "{name}{start}年与{other}{year}年合并口径的{metric}分别是多少？"
+    },
+    {
+      "scope": "directory",
+      "kind": "directory",
+      "level": 1,
+      "question": "我能查看哪些年报？"
+    },
+    {
+      "scope": "directory",
+      "kind": "directory",
+      "level": 1,
+      "question": "请按公司列出所有可查年报和年度。"
+    },
+    {
+      "scope": "directory",
+      "kind": "directory",
+      "level": 1,
+      "question": "列出当前知识库收录的所有公司及年报年份。"
+    },
+    {
+      "scope": "directory",
+      "kind": "directory",
+      "level": 1,
+      "question": "有哪些公司？各有什么年度的年报？"
+    },
+    {
+      "scope": "mutation",
+      "kind": "analysis",
+      "metrics": [
+        "0",
+        "s"
+      ],
+      "level": 3,
+      "delta": "1000000.00",
+      "question": "{name}{year}年合并口径的{metric}是{wrong}元吗？请先回答“正确”或“有误”，再列出实际金额并引用原页。",
+      "required": [
+        "有误"
+      ]
+    },
+    {
+      "scope": "mutation",
+      "kind": "analysis",
+      "metrics": [
+        "1",
+        "2",
+        "m"
+      ],
+      "level": 3,
+      "delta": "-100000.00",
+      "question": "{name}{year}年合并口径的{metric}是{wrong}元吗？请先回答“正确”或“有误”，再列出实际金额并引用原页。",
+      "required": [
+        "有误"
+      ]
+    }
+  ]
+}

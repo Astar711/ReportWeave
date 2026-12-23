@@ -42,14 +42,16 @@ def search_runtime(version: str | None = None, *, use_reranker: bool = True):
         yield search, manifest
 
 
-def build_chat(documents: DocumentStore, search, access, model, sink, store, coordinator=None):
+def build_chat(documents: DocumentStore, search, access, model, sink, store, coordinator=None, *, names=None):
     """复用问答装配，调用方提供存储和运行隔离策略。"""
     from reportweave.agent.context.budget import ContextBudget, TiktokenCounter
     from reportweave.application.conversation.turn_execution import TurnExecutor
     from reportweave.application.verification.llm import make_extractor, make_judge
     from reportweave.application.verification.verifier import DefaultAnswerVerifier
+    from reportweave.infrastructure.companies import company_names
 
-    names = {"000858": "五粮液", "600519": "贵州茅台"}
+    if names is None:
+        names = company_names()
     chat = TurnExecutor(store=store, coordinator=coordinator, documents=documents, resolve_access=access, model=model,
                        search_service=search, event_sink=sink, company_names=names, counter=TiktokenCounter(),
                        budget=ContextBudget(context_window=32000, reserved_output=2048, safety_margin=1024),
