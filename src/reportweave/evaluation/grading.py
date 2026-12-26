@@ -1,6 +1,8 @@
 """独立于在线核验器的原页、金额和交付评分。"""
 
 import re
+import json
+from pathlib import Path
 from decimal import Decimal
 
 from reportweave.infrastructure.companies import company_names
@@ -78,15 +80,21 @@ def retrieval_scores(targets, searches, facts, versions):
                 ),
                 default=None,
             )
-        hits = [r for r in ranks.values() if r]
-        scores[stage] = dict(
-            ranks=ranks,
-            hit=int(bool(hits)),
-            recall=len(hits) / len(targets),
-            complete=int(len(hits) == len(targets)),
-            rr=1 / min(hits) if hits else 0,
-        )
+        scores[stage] = rank_metrics(ranks)
     return scores
+
+
+def rank_metrics(ranks):
+    """按目标事实去重统计，同一事实的多个有效出处只取最早名次。"""
+    hits = [r for r in ranks.values() if r]
+    return dict(
+        ranks=ranks,
+        hit=int(bool(hits)),
+        recall=len(hits) / len(ranks),
+        complete=int(len(hits) == len(ranks)),
+        rr=1 / min(hits) if hits else 0,
+    )
+
 
 
 def cited(f, ref, searches, versions):
@@ -171,6 +179,85 @@ def directory_matches(answer, versions, companies=None):
     return True
 
 
+def _display_year(prefix, target_year):
+    """区分年报版本和金额所属期，显式财年优先于之前的相对年份。"""
+    year = None
+    anchor = target_year
+    for match in re.finditer(r"(?<!\d)(20\d{2})\s*年(度报告|报)?|上一?年|去年|本年|当年", prefix):
+        if match[1]:
+            anchor = int(match[1])
+            if not match[2]:
+                year = anchor
+        else:
+            year = anchor if match[0] in ("本年", "当年") else anchor - 1
+    return year
+
+
+def _has_required_point(case, answer, token):
+    """判断题按开头的独立结论评分，避免把“没有误差”当作“有误”。"""
+    if case.kind == "analysis" and token in {"正确", "有误"}:
+        plain = answer.translate(str.maketrans("", "", "*_~`"))
+        return bool(re.match(
+            r'^\s*(?:[>#-]+\s*)?(?:(?:答案|结论|判断)\s*[：:]\s*)?'
+            r'(?:(?:题中|所给|上述|该|题述)?(?:的)?(?:金额|说法|表述|数值)\s*)?'
+            rf'[“「"]?{token}(?=$|[\s。！？,，、.；;：:!」”"])',
+            plain,
+        ))
+    return compact(token) in compact(answer)
+
+
+def display_errors(answer, target, facts, companies):
+    """按金额前的显式限定词识别补充数据，未注明归属的金额仍需严格核对。"""
+    names = company_names() if companies is None else {c: v["name"] for c, v in companies.items()}
+    codes = {name: code for code, name in names.items()}
+    codes.update({code: code for code in names})
+    metrics = {f["metric"] for f in facts.values()} | {"营业总成本", "营业总收入"}
+    text = re.sub(r"(?<=\d)[,，](?=\d{3}(?!\d))", "", answer.replace("*", ""))
+    seen = False
+    start = 0
+    for match in re.finditer(r"(?<![\d.])(-?\d+(?:\.\d+)?)\s*(亿元|万元|千元|元)", text):
+        prefix = re.split(r"[。；！？\n]", text[start:match.start()])[-1]
+        start = match.end()
+        year = _display_year(prefix, target["year"])
+        subjects = re.findall("|".join(map(re.escape, sorted(metrics, key=len, reverse=True))), prefix)
+        issuers = re.findall("|".join(map(re.escape, codes)), prefix) if codes else []
+        bases = re.findall(r"母公司|合并", prefix)
+        if (
+            (year is not None and year != target["year"])
+            or (subjects and subjects[-1] != target["metric"])
+            or (issuers and codes[issuers[-1]] != target["code"])
+            or (bases and bases[-1] != target["basis"])
+        ):
+            continue
+        seen = True
+        if Decimal(match[1]) * UNITS[match[2]] != amount_in_yuan(target):
+            return ["wrong_amount"]
+    return [] if seen else ["missing_display_amount"]
+
+
+LABEL_FILE = Path(__file__).with_name("comparative-v1.json")
+# 以已标注的财务事实和来源为键，不根据题号决定是否允许比较列。
+COMPARATIVE = {(x["target"], x["doc"], x["page"]): x for x in json.loads(LABEL_FILE.read_bytes())}
+
+
+def reporting_basis(case, key, fact, rows, answer, versions, *, require_disclosure=True):
+    """独立标注提供比较列真值，模型的自报金额不能充当评分依据。"""
+    if not rows or re.search("原报|原始|未调整|调整前|原列示", case.question):
+        return fact
+    ref = rows[0]["citation"]
+    doc = next((d for d, v in versions.items() if v == ref["document_version_id"]), None)
+    page = ref["pdf_page"]
+    label = COMPARATIVE.get((key, doc, page))
+    if not label:
+        return fact
+    if require_disclosure and not re.search(doc[-4:] + r"年(?:年报|度报告|报)", compact(answer)):
+        return fact
+    if doc in versions and all(r["citation"]["document_version_id"] == versions[doc]
+                               and r["citation"]["pdf_page"] == page for r in rows):
+        return dict(fact, value=label["value"], sources=[dict(doc=doc, page=page)])
+    return fact
+
+
 def grade_turn(case, turn, facts, versions, checks=None, companies=None):
     """检查授权、拒答、目录、事实和出处，不要求唯一的调用顺序。"""
     errors = []
@@ -191,7 +278,7 @@ def grade_turn(case, turn, facts, versions, checks=None, companies=None):
         errors.append("unauthorized")
     if not answer or turn["state"]["status"] != "completed":
         return errors + ["no_delivery"]
-    if any(compact(token) not in compact(answer) for token in case.required):
+    if any(not _has_required_point(case, answer, token) for token in case.required):
         errors.append("missing_point")
     if any(compact(token) in compact(answer) for token in case.forbidden):
         errors.append("forbidden_claim")
@@ -212,6 +299,7 @@ def grade_turn(case, turn, facts, versions, checks=None, companies=None):
             errors.append("directory_content")
         return errors
     matched = {}
+    effective = dict(facts)
     for key in case.targets:
         f = facts[key]
         if "unit" not in f:
@@ -231,6 +319,17 @@ def grade_turn(case, turn, facts, versions, checks=None, companies=None):
                 for doc, v in versions.items()
             )
         ]
+        f = reporting_basis(case, key, f, rows, answer, versions)
+        if f is not facts[key]:
+            checks[key]["reporting_basis"] = "comparative"
+        else:
+            alternate = reporting_basis(case, key, f, rows, answer, versions, require_disclosure=False)
+            if alternate is not f:
+                # 来源页符合已标注比较列，仍逐项检查数值及引用，单列披露缺失。
+                errors.append("missing_basis_disclosure")
+                checks[key]["reporting_basis"] = "undisclosed_comparative"
+                f = alternate
+        effective[key] = f
         if not rows:
             errors.append("missing_fact")
         checks[key]["citation"] = bool(rows) and all(
@@ -250,16 +349,9 @@ def grade_turn(case, turn, facts, versions, checks=None, companies=None):
             else:
                 matched[key] = r
     if case.kind == "single":
-        value = amount_in_yuan(facts[case.targets[0]])
-        amounts = re.findall(
-            r"(?<![\d.])(-?\d+(?:\.\d+)?)\s*(亿元|万元|元)", compact(answer.replace("*", ""))
-        )
-        if any(Decimal(v) * UNITS[u] != Decimal(value) for v, u in amounts):
-            errors.append("wrong_amount")
-        elif not amounts:
-            errors.append("missing_display_amount")
+        errors.extend(display_errors(answer, facts[case.targets[0]], facts, companies))
     if matched and len(matched) == len(case.targets):
-        errors.extend(derived_errors(case, d, matched, facts))
+        errors.extend(derived_errors(case, d, matched, effective))
     return errors
 
 

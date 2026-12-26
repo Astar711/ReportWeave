@@ -8,7 +8,7 @@ from uuid import UUID
 
 from sqlalchemy import text
 
-from reportweave.agent.runtime.state import RunContext
+from reportweave.agent.runtime.state import RunContext, configured_tool_limit
 from reportweave.domain.access import AccessDenied, AccessScope, Permission
 from reportweave.domain.indexes import IndexManifest
 from reportweave.infrastructure.database.connection import Database
@@ -93,7 +93,7 @@ class AccessPolicy:
         """问答和提交时共用身份、索引与授权版本映射。"""
         return RunContext(caller_id=str(scope.user_id), index_version_id=manifest.index_version_id,
                              allowed_document_version_ids=scope.document_version_ids,
-                             max_model_calls=7, max_tool_calls=8, timeout_seconds=180)
+                             max_model_calls=7, max_tool_calls=configured_tool_limit(), timeout_seconds=180)
 
     def execute_authorized_turn(self, service, token: str, question: str, session_id: str,
              manifest: Callable[[], IndexManifest], **kwargs):

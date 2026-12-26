@@ -6,7 +6,7 @@ const answer:Models['AnswerView'] = {
   run_id:'r',conversation_id:'c',status:'completed',answer:'营收持平',
   facts:['a','b'].map((id,i)=>({id,year:2024-i,metric:'营收',unit:'元',value:'100',
     citation:{document_version_id:id,chunk_id:'c',pdf_page:1,quote:'营收'}})),
-  computation_records:[{id:'growth',operation:'growth',operand_fact_ids:['a','b'],base_value:'100',result:'0',unit:'%'}],
+  computation_records:[{id:'growth',operation:'growth',formula_version:'v1',operand_fact_ids:['a','b'],base_value:'100',result:'0',unit:'%'}],
   point_sources:[[{kind:'fact',id:'b'},{kind:'fact',id:'a'}],[{kind:'calculation',id:'growth'}]],
 }
 it('同值点按 ID 回链，派生点保留操作数方向',()=>{

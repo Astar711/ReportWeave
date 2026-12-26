@@ -271,3 +271,38 @@ def test_search_miss_and_paid_success():
     assert score["input_tokens"] == 10 and "cost_low_usd" not in score
     miss = grade(BANK["single-02"], dict(searches=t["searches"]), FACTS, VERSIONS)
     assert miss["status"] == "fail" and not miss["stages"]["context"]["complete"]
+
+
+@pytest.mark.parametrize("answer, expected", [
+    ("2023年营业收入83,272,067,317.19元，2024年为1元，营业总收入为2元。", []),
+    ("五粮液营业收入83272067.31719千元，母公司营业收入1元。", []),
+    ("五粮液营业收入83272067317.19元，贵州茅台营业收入1元。", []),
+    ("营业收入1元，2024年为83272067317.19元。", ["wrong_amount"]),
+    ("营业收入83272067317.19元，更正为1元。", ["wrong_amount"]),
+    ("2024年营业收入83272067317.19元。", ["missing_display_amount"]),
+    ("2023年营业收入83272067317.19元，上年为1元。", []),
+    ("2024年报披露的上年营业收入83272067317.19元。", []),
+    ("2023年营业收入83272067317.19元。2024年报披露的上年营业收入1元。", ["wrong_amount"]),
+    ("2024年报披露的上年（2023年）营业收入1元。", ["wrong_amount"]),
+    ("2024年报披露的本年营业收入83272067317.19元。", ["missing_display_amount"]),
+])
+def test_single_display_scope(answer, expected):
+    """补充金额不得掩盖正文目标值缺失或错误。"""
+    turn = sample()
+    turn["answer"] = answer
+    assert grade_turn(BANK["single-01"], turn, FACTS, VERSIONS) == expected
+
+
+@pytest.mark.parametrize("answer, accepted", [
+    ("正确，没有误差。", False),
+    ("正确。有人说有误。", False),
+    ("有误差。", False),
+    ("**有误。** 实际金额如下。", True),
+    ("结论：“有误”。", True),
+])
+def test_analysis_verdict(answer, accepted):
+    """保留真实的证据检查，只替换判断题的正文和结论要求。"""
+    case = BANK["single-01"].model_copy(update={"kind": "analysis", "required": ["有误"]})
+    turn = sample()
+    turn["answer"] = answer
+    assert grade_turn(case, turn, FACTS, VERSIONS) == ([] if accepted else ["missing_point"])

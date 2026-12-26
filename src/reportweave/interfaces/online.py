@@ -3,7 +3,7 @@
 from contextlib import contextmanager
 
 from reportweave.interfaces.runtime import check_control as check_control
-from reportweave.agent.runtime.state import RunContext
+from reportweave.agent.runtime.state import RunContext, configured_tool_limit
 from reportweave.application.knowledge.report_scope import build_report_scope
 from reportweave.infrastructure.document_store import DocumentStore
 
@@ -22,7 +22,7 @@ def local_search(documents: DocumentStore, version: str | None, *, use_reranker:
                 raise PermissionError("无权访问本地演示目录")
             context = RunContext(caller_id=user, index_version_id=manifest.index_version_id,
                                  allowed_document_version_ids={i.document_version_id for i in manifest.inputs},
-                                 max_model_calls=7, max_tool_calls=8, timeout_seconds=180)
+                                 max_model_calls=7, max_tool_calls=configured_tool_limit(), timeout_seconds=180)
             return context, manifest
 
         scope = build_report_scope(*access(LOCAL_USER), documents)

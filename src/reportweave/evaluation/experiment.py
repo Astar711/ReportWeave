@@ -43,7 +43,8 @@ def select_versions(scope, documents, manifest):
     return versions
 
 
-def run(out, mode, cases, *, index=None, k=5, rerank=True, budget=0, resume=False, dataset=ROOT):
+def run(out, mode, cases, *, index=None, k=5, rerank=True, budget=0, resume=False, dataset=ROOT,
+        fast_path=True):
     """校验原件哈希与发布版本，限制本次实验的物理模型调用次数。"""
     from reportweave.infrastructure.deepseek import DeepSeekChat
     from reportweave.interfaces.cli import _online_session
@@ -78,6 +79,10 @@ def run(out, mode, cases, *, index=None, k=5, rerank=True, budget=0, resume=Fals
             budget=budget,
             dataset=digest([manifest, facts, [c.model_dump() for c in bank]]),
         )
+        if model:
+            config.update(fast_path=fast_path, skills=False)
+            if not fast_path:
+                run_agent = partial(run_agent, fast_path=False)
         if resume:
             if json.loads((out / "manifest.json").read_bytes()) != config:
                 raise ValueError("运行条件发生变化，不能续跑")

@@ -404,6 +404,234 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/rag/components": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Components */
+        get: operations["components_api_v1_rag_components_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rag/{library}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Describe */
+        get: operations["describe_api_v1_rag__library__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rag/{library}/profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save */
+        post: operations["save_api_v1_rag__library__profiles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rag/{library}/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publish */
+        post: operations["publish_api_v1_rag__library__releases_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rag/{library}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sample */
+        post: operations["sample_api_v1_rag__library__preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rag/{library}/debug": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Debug */
+        post: operations["debug_api_v1_rag__library__debug_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rag/{library}/experiments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Experiment
+         * @description 鉴权后才读表单。单进程仅接收一个实验，限制临时文件和 GPU 排队。
+         */
+        post: operations["experiment_api_v1_rag__library__experiments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rag/{library}/builds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Builds */
+        get: operations["builds_api_v1_rag__library__builds_get"];
+        put?: never;
+        /** Enqueue */
+        post: operations["enqueue_api_v1_rag__library__builds_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rag/{library}/builds/{key}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Build */
+        post: operations["cancel_build_api_v1_rag__library__builds__key__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rag/{library}/benchmark": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Benchmark Catalog */
+        get: operations["benchmark_catalog_api_v1_rag__library__benchmark_get"];
+        put?: never;
+        /** Benchmark Run */
+        post: operations["benchmark_run_api_v1_rag__library__benchmark_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rag/{library}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Experiments */
+        get: operations["experiments_api_v1_rag__library__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rag/{library}/history/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detail */
+        get: operations["detail_api_v1_rag__library__history__key__get"];
+        put?: never;
+        post?: never;
+        /** Remove */
+        delete: operations["remove_api_v1_rag__library__history__key__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rag/{library}/lifecycle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pointers */
+        get: operations["pointers_api_v1_rag__library__lifecycle_get"];
+        put?: never;
+        /** Change */
+        post: operations["change_api_v1_rag__library__lifecycle_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports": {
         parameters: {
             query?: never;
@@ -697,6 +925,29 @@ export interface components {
             /** Pending Review */
             pending_review?: components["schemas"]["ReviewView"][];
         };
+        /** Benchmark */
+        Benchmark: {
+            /** Index Version */
+            index_version: string;
+            /** Dataset */
+            dataset: string;
+            /** Cases */
+            cases: string[];
+            /** Strategies */
+            strategies: {
+                [key: string]: components["schemas"]["Retrieval"];
+            };
+            /** K */
+            k: number;
+        };
+        /** BuildRequest */
+        BuildRequest: {
+            /**
+             * Profile
+             * Format: uuid
+             */
+            profile: string;
+        };
         /**
          * Calculation
          * @description 操作数有序，第二项是基期。换算后两个金额使用左侧单位。
@@ -708,12 +959,18 @@ export interface components {
              * Operation
              * @enum {string}
              */
-            operation: "growth" | "difference";
+            operation: "growth" | "difference" | "gross_margin" | "net_margin" | "debt_ratio";
             /** Operand Fact Ids */
             operand_fact_ids: [
                 string,
                 string
             ];
+            /**
+             * Formula Version
+             * @default v1
+             * @constant
+             */
+            formula_version: "v1";
             /** Base Value */
             base_value: string;
             /** Result */
@@ -738,6 +995,18 @@ export interface components {
              * Format: password
              */
             old_password: string;
+        };
+        /** ChangeIndex */
+        ChangeIndex: {
+            /** Target */
+            target: string;
+            /** Expected */
+            expected: string;
+            /**
+             * Operation
+             * @enum {string}
+             */
+            operation: "activate" | "rollback" | "inspect" | "retire";
         };
         /**
          * Citation
@@ -770,6 +1039,14 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /** Debug */
+        Debug: {
+            /** Document */
+            document: string;
+            /** Query */
+            query: string;
+            retrieval: components["schemas"]["Retrieval"];
         };
         /**
          * Fact
@@ -988,6 +1265,52 @@ export interface components {
          * @enum {string}
          */
         Permission: "chat:ask" | "report:read" | "knowledge:create" | "knowledge:update" | "knowledge:archive" | "document:manage" | "user:manage" | "role:assign" | "access:grant";
+        /** PipelineSnapshot */
+        PipelineSnapshot: {
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+            /** Name */
+            name: string;
+            /**
+             * @default {
+             *       "text_strategy": "section",
+             *       "table_strategy": "rows",
+             *       "max_chars": 500,
+             *       "overlap": 40,
+             *       "include_section_path": false,
+             *       "rows_per_chunk": 8,
+             *       "data_token_budget": 256,
+             *       "vector_index": "hnsw",
+             *       "parser": "pymupdf",
+             *       "strip_headers": true,
+             *       "normalize_tables": true,
+             *       "link_tables": true,
+             *       "docling_ocr": false,
+             *       "detect_tables": true,
+             *       "clean": true
+             *     }
+             */
+            slicing: components["schemas"]["Slicing"];
+            /**
+             * @default {
+             *       "mode": "hybrid",
+             *       "aliases": true,
+             *       "recall_limit": 30,
+             *       "rrf_k": 60,
+             *       "fusion_limit": 20,
+             *       "rerank": true,
+             *       "rerank_batch_size": 4,
+             *       "rerank_max_length": 512,
+             *       "expand_neighbors": true,
+             *       "result_limit": 5
+             *     }
+             */
+            retrieval: components["schemas"]["Retrieval"];
+        };
         /**
          * PointSource
          * @description 定位到同一轮的事实或计算，避免按数值匹配重复点。
@@ -1000,6 +1323,24 @@ export interface components {
             kind: "fact" | "calculation";
             /** Id */
             id: string;
+        };
+        /** Preview */
+        Preview: {
+            /** Document */
+            document: string;
+            /** Page */
+            page: number;
+            slicing: components["schemas"]["Slicing"];
+        };
+        /** Publish */
+        Publish: {
+            /**
+             * Profile
+             * Format: uuid
+             */
+            profile: string;
+            /** Expected Release */
+            expected_release: number | null;
         };
         /**
          * Question
@@ -1019,6 +1360,60 @@ export interface components {
              * Format: password
              */
             password: string;
+        };
+        /** Retrieval */
+        Retrieval: {
+            /**
+             * Mode
+             * @default hybrid
+             * @enum {string}
+             */
+            mode: "hybrid" | "bm25" | "dense";
+            /**
+             * Aliases
+             * @default true
+             */
+            aliases: boolean;
+            /**
+             * Recall Limit
+             * @default 30
+             */
+            recall_limit: number;
+            /**
+             * Rrf K
+             * @default 60
+             */
+            rrf_k: number;
+            /**
+             * Fusion Limit
+             * @default 20
+             */
+            fusion_limit: number;
+            /**
+             * Rerank
+             * @default true
+             */
+            rerank: boolean;
+            /**
+             * Rerank Batch Size
+             * @default 4
+             */
+            rerank_batch_size: number;
+            /**
+             * Rerank Max Length
+             * @default 512
+             */
+            rerank_max_length: number;
+            /**
+             * Expand Neighbors
+             * @default true
+             */
+            expand_neighbors: boolean;
+            /**
+             * Result Limit
+             * @default 5
+             */
+            result_limit: number;
         };
         /**
          * ReviewView
@@ -1055,6 +1450,87 @@ export interface components {
             report_year: number;
             /** Document Version Id */
             document_version_id: string;
+        };
+        /** Slicing */
+        Slicing: {
+            /**
+             * Text Strategy
+             * @default section
+             * @enum {string}
+             */
+            text_strategy: "section" | "fixed";
+            /**
+             * Table Strategy
+             * @default rows
+             * @enum {string}
+             */
+            table_strategy: "rows" | "whole" | "tokens";
+            /**
+             * Max Chars
+             * @default 500
+             */
+            max_chars: number;
+            /**
+             * Overlap
+             * @default 40
+             */
+            overlap: number;
+            /**
+             * Include Section Path
+             * @default false
+             */
+            include_section_path: boolean;
+            /**
+             * Rows Per Chunk
+             * @default 8
+             */
+            rows_per_chunk: number;
+            /**
+             * Data Token Budget
+             * @default 256
+             */
+            data_token_budget: number;
+            /**
+             * Vector Index
+             * @default hnsw
+             * @enum {string}
+             */
+            vector_index: "hnsw" | "exact";
+            /**
+             * Parser
+             * @default pymupdf
+             */
+            parser: string;
+            /**
+             * Strip Headers
+             * @default true
+             */
+            strip_headers: boolean;
+            /**
+             * Normalize Tables
+             * @default true
+             */
+            normalize_tables: boolean;
+            /**
+             * Link Tables
+             * @default true
+             */
+            link_tables: boolean;
+            /**
+             * Docling Ocr
+             * @default false
+             */
+            docling_ocr: boolean;
+            /**
+             * Detect Tables
+             * @default true
+             */
+            detect_tables: boolean;
+            /**
+             * Clean
+             * @default true
+             */
+            clean: boolean;
         };
         /**
          * Status
@@ -1904,6 +2380,611 @@ export interface operations {
                 };
                 content: {
                     "application/json": string[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    components_api_v1_rag_components_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-requested-with"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    describe_api_v1_rag__library__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-requested-with"?: string;
+            };
+            path: {
+                library: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_api_v1_rag__library__profiles_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-requested-with"?: string;
+            };
+            path: {
+                library: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PipelineSnapshot"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publish_api_v1_rag__library__releases_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-requested-with"?: string;
+            };
+            path: {
+                library: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Publish"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sample_api_v1_rag__library__preview_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-requested-with"?: string;
+            };
+            path: {
+                library: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Preview"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    debug_api_v1_rag__library__debug_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-requested-with"?: string;
+            };
+            path: {
+                library: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Debug"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    experiment_api_v1_rag__library__experiments_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-requested-with"?: string;
+            };
+            path: {
+                library: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    pdf: string;
+                    /** Format: binary */
+                    mineru?: string;
+                    /** @default false */
+                    archive?: boolean;
+                    /** @default false */
+                    remember?: boolean;
+                    /** @description JSON 实验配置 */
+                    plan: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    builds_api_v1_rag__library__builds_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-requested-with"?: string;
+            };
+            path: {
+                library: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    enqueue_api_v1_rag__library__builds_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-requested-with"?: string;
+            };
+            path: {
+                library: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BuildRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_build_api_v1_rag__library__builds__key__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-requested-with"?: string;
+            };
+            path: {
+                library: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    benchmark_catalog_api_v1_rag__library__benchmark_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-requested-with"?: string;
+            };
+            path: {
+                library: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    benchmark_run_api_v1_rag__library__benchmark_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-requested-with"?: string;
+            };
+            path: {
+                library: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Benchmark"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    experiments_api_v1_rag__library__history_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-requested-with"?: string;
+            };
+            path: {
+                library: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    detail_api_v1_rag__library__history__key__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-requested-with"?: string;
+            };
+            path: {
+                library: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_api_v1_rag__library__history__key__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-requested-with"?: string;
+            };
+            path: {
+                library: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pointers_api_v1_rag__library__lifecycle_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-requested-with"?: string;
+            };
+            path: {
+                library: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_api_v1_rag__library__lifecycle_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-requested-with"?: string;
+            };
+            path: {
+                library: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeIndex"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

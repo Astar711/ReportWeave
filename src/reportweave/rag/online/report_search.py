@@ -23,7 +23,7 @@ from reportweave.rag.online.context.chunk_reader import ChunkReader
 from reportweave.rag.online.contracts import SearchRequest
 from reportweave.rag.online.query.processor import process_query
 from reportweave.rag.online.retrieval.fusion import reciprocal_rank_fusion
-from reportweave.rag.online.retrieval.hybrid import hybrid_retrieve
+from reportweave.rag.online.retrieval.hybrid import LexicalSearch, VectorSearch, hybrid_retrieve
 from reportweave.rag.online.retrieval.reranker import BgeReranker, Reranker, rerank
 
 logger = logging.getLogger(__name__)
@@ -36,8 +36,8 @@ class ReportSearch:
     reader: ChunkReader
     tokenizer: LexicalTokenizer
     embedder: TextEmbedder
-    fts: FtsStore
-    vectors: VectorStore
+    fts: LexicalSearch
+    vectors: VectorSearch
     reranker: Reranker | None
     settings: OnlineSettings
     fits: Callable[[Sequence[Chunk]], bool]
@@ -45,6 +45,9 @@ class ReportSearch:
     checkpoint: Callable[[], None] = lambda: None
     # 仅离线实验注入观察器，线上不复制候选或上传原文。
     observe_ranks: Callable | None = None
+    fuse: Callable = reciprocal_rank_fusion
+    mode: str = 'hybrid'
+    aliases: bool = True
 
     @obs.observed("rag.search", "RETRIEVER", count=True)
     def __call__(self, *, index_version_id: str, document_version_id: str, query: str,
@@ -57,13 +60,13 @@ class ReportSearch:
             raise ValueError("索引版本不匹配")
         self.checkpoint()
         doc = self.reader.read(request.document_version_id)
-        processed = process_query(request.query, self.tokenizer)
+        processed = process_query(request.query, self.tokenizer, aliases=self.aliases)
         if not any(c.isalnum() for c in processed.normalized_query):
             return ()
         hits = hybrid_retrieve(processed, request.document_version_id, fts=self.fts, vectors=self.vectors,
-                               embedder=self.embedder, limit=self.settings.recall_limit)
+                               embedder=self.embedder, limit=self.settings.recall_limit, mode=self.mode)
         self.checkpoint()
-        fused = obs.observed("rag.fusion", "CHAIN", count=True)(reciprocal_rank_fusion)(hits, k=self.settings.rrf_k, limit=self.settings.fusion_limit)
+        fused = obs.observed("rag.fusion", "CHAIN", count=True)(self.fuse)(hits, k=self.settings.rrf_k, limit=self.settings.fusion_limit)
         # 只从本报告的已校验映射回取，绝不按召回 ID 全局查找。
         chunks = tuple(doc.get(item.chunk_id) for item in fused)
         ranked = obs.observed("rag.rerank", "RERANKER", count=True)(rerank)(processed.semantic_query, chunks, fused, self.reranker)
@@ -89,15 +92,24 @@ class ReportSearch:
 @contextmanager
 def open_search(manifest: IndexManifest, index: IndexSettings, settings: OnlineSettings, *,
                 fits: Callable[[Sequence[Chunk]], bool], use_reranker: bool = True,
+                pg_connection=None, pg_lexical_connection=None,
                 checkpoint: Callable[[], None] = lambda: None):
     """从受信配置装配本地模型和只读索引，不采纳清单中任意网络地址或模型路径。"""
     root = index.output_directory.resolve(strict=True)
     directory = (root / manifest.index_version_id).resolve(strict=True)
-    database = (directory / "lexical.sqlite3").resolve(strict=True)
+    native_pg = manifest.vector.backend.key == "pgvector"
+    if native_pg != (manifest.lexical.backend.key == "pg_search"):
+        raise ValueError("索引两路后端不匹配")
+    if native_pg:
+        if manifest.lexical.location != manifest.vector.location + "_lex":
+            raise ValueError("关键词索引版本不匹配")
+    else:
+        database = (directory / "lexical.sqlite3").resolve(strict=pg_lexical_connection is None)
+        if database.parent != directory or database != Path(manifest.lexical.location).resolve():
+            raise ValueError("关键词文件位置不匹配")
     params = manifest.vector.strategy.parameters
     dictionary = sha256(index.user_dictionary.read_bytes()).hexdigest() if index.user_dictionary else None
-    if (directory.parent != root or directory.name != manifest.index_version_id or database.parent != directory
-            or database != Path(manifest.lexical.location).resolve()
+    if (directory.parent != root or directory.name != manifest.index_version_id
             or manifest.vector.location != f"reportweave_{manifest.index_version_id}"
             or manifest.lexical.strategy.key != "jieba" or manifest.vector.strategy.key != "bge-m3"
             or manifest.lexical.strategy.parameters.get("user_dictionary_sha256") != dictionary
@@ -110,10 +122,35 @@ def open_search(manifest: IndexManifest, index: IndexSettings, settings: OnlineS
                              batch_size=index.embedding_batch_size, max_length=index.max_length)
     reranker = BgeReranker(settings.reranker_directory, device=index.device, batch_size=settings.rerank_batch_size,
                            max_length=settings.rerank_max_length) if use_reranker else None
+    if native_pg:
+        from reportweave.infrastructure.search_postgres import postgres_search
+        with postgres_search(manifest.vector.location, embedder.dimension) as (fts, vectors):
+            vectors.validate_collection()
+            if (vectors.count_records()!=manifest.vector.record_count
+                    or fts.count_records()!=manifest.lexical.record_count):
+                raise RuntimeError("索引覆盖数不一致")
+            yield ReportSearch(reader, JiebaTokenizer(index.user_dictionary), embedder,
+                               fts, vectors, reranker, settings, fits, checkpoint)
+        return
+    lexical: LexicalSearch
+    if pg_lexical_connection is not None:
+        if pg_lexical_connection is pg_connection:
+            raise ValueError("并行检索需要两条独立连接")
+        from reportweave.infrastructure.pgsearch_store import PgSearchStore
+        lexical = PgSearchStore(pg_lexical_connection, manifest.vector.location)
+    else:
+        lexical = FtsStore(database, read_only=True)
+    if pg_connection is not None:
+        # 仅受信调用方可注入专用连接。表名固定绑定已校验的索引版本。
+        from reportweave.infrastructure.pgvector_store import PgVectorStore
+        vectors = PgVectorStore(pg_connection, manifest.vector.location, dimension=embedder.dimension)
+        yield ReportSearch(reader, JiebaTokenizer(index.user_dictionary), embedder,
+                           lexical, vectors, reranker, settings, fits, checkpoint)
+        return
     client = open_qdrant(url=str(index.qdrant_url), timeout=settings.qdrant_timeout)
     try:
         yield ReportSearch(reader, JiebaTokenizer(index.user_dictionary), embedder,
-                                  FtsStore(database, read_only=True),
+                                  lexical,
                                   VectorStore(client, manifest.vector.location, dimension=embedder.dimension),
                                   reranker, settings, fits, checkpoint)
     finally:

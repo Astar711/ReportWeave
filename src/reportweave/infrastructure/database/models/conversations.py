@@ -3,7 +3,7 @@
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, String, func
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -37,5 +37,7 @@ class ConversationTurn(Base):
     index_version_id: Mapped[str]
     document_version_ids: Mapped[list[str]] = mapped_column(JSONB)
     evidence_refs: Mapped[list[dict]] = mapped_column(JSONB)
+    memory: Mapped[dict | None] = mapped_column(JSONB)
+    memory_vector: Mapped[str | None] = mapped_column(Text, deferred=True)
     delivery: Mapped[dict] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

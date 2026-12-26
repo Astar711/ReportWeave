@@ -69,7 +69,7 @@ def write_report(out, rows, config):
         [
             Path(__file__).with_name(p + ".py").read_text(encoding="utf8")
             for p in ("grading", "report", "trajectory")
-        ]
+        ] + [Path(__file__).with_name("comparative-v1.json").read_text(encoding="utf8")]
     )
     summary["groups"] = {
         k: {str(v): summarize([r for r in rows if r[k] == v]) for v in sorted({r[k] for r in rows})}

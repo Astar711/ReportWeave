@@ -1,7 +1,7 @@
 """为下一次模型调用构建独立输入视图，保留原始运行轨迹。"""
 
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
@@ -9,6 +9,7 @@ from langchain_core.tools import BaseTool
 from pydantic import ValidationError
 
 from reportweave.agent.context.budget import BudgetReport, ContextBudget, TokenCounter, measure_budget
+from reportweave.agent.context.allocation import projected
 from reportweave.agent.tools.contracts import SearchReportResult
 
 EvidenceKey = tuple[str, str]  # 文档版本和块 ID 共同标识证据。
@@ -27,6 +28,7 @@ class ContextBuildResult:
     original_tokens: int
     removed_groups: int
     deduplicated_hits: int
+    history_indices: tuple[int, ...] = ()
 
 
 def _search_result(message: ToolMessage) -> SearchReportResult | None:
@@ -39,7 +41,7 @@ def _search_result(message: ToolMessage) -> SearchReportResult | None:
         return None
 
 
-def _group_messages(messages: Sequence[BaseMessage]) -> list[MessageGroup]:
+def _group_messages(messages: Sequence[BaseMessage], aliases=None) -> list[MessageGroup]:
     """解析本轮历史。一个 AI 请求及其所有回执必须完整，允许回执乱序。"""
     groups = []
     i = 0
@@ -72,12 +74,15 @@ def _group_messages(messages: Sequence[BaseMessage]) -> list[MessageGroup]:
                 raise ValueError("工具回执与请求不匹配")
             if name == "search_report_content" and (result := _search_result(reply)):
                 evidence.update((h.document_version_id, h.chunk_id) for h in result.hits)
+            elif name == "search_report_content" and aliases:
+                evidence.update(aliases[r["ref"]] for r in projected(reply)
+                                if isinstance(r.get("ref"), str) and r["ref"] in aliases)
             i += 1
         groups.append(MessageGroup(tuple(messages[start:i]), frozenset(evidence)))
     return groups
 
 
-def _compact_tool_results(groups: Sequence[MessageGroup]) -> tuple[list[BaseMessage], int]:
+def _compact_tool_results(groups: Sequence[MessageGroup], aliases=None) -> tuple[list[BaseMessage], int]:
     """每个候选视图重新建立引用，避免引用已经被裁掉的早期块。"""
     seen = set()
     output = []
@@ -92,6 +97,20 @@ def _compact_tool_results(groups: Sequence[MessageGroup]) -> tuple[list[BaseMess
         for reply in replies:
             result = _search_result(reply) if names[reply.tool_call_id] == "search_report_content" else None
             if result is None:
+                if aliases and names[reply.tool_call_id] == "search_report_content" and (rows := projected(reply)):
+                    compact = []
+                    for row in rows:
+                        ref = row.get("ref")
+                        if isinstance(ref, str) and ref in aliases:
+                            key = (ref, json.dumps(row, sort_keys=True, ensure_ascii=False))
+                            if key in seen:
+                                compact.append({"duplicate_of":ref})
+                                duplicates += 1
+                                continue
+                            seen.add(key)
+                        compact.append(row)
+                    reply = reply.model_copy(update={"content":json.dumps({"evidence_view":compact},
+                                                    ensure_ascii=False,separators=(",",":"))})
                 output.append(reply)
                 continue
             hits = []
@@ -129,6 +148,9 @@ def build_context(
     history: Sequence[tuple[HumanMessage, AIMessage]] = (),
     pinned_evidence: frozenset[EvidenceKey] = frozenset(),
     expected_growth: int = 0,
+    aliases: Mapping[str, EvidenceKey] | None = None,
+    trigger: float = 1.,
+    history_share: float | None = None,
 ) -> ContextBuildResult:
     """messages 为本次运行。history 仅接收应用层已复核授权的历史问答对。"""
     offset = int(bool(messages) and isinstance(messages[0], SystemMessage))
@@ -138,7 +160,7 @@ def build_context(
         if (not isinstance(question, HumanMessage) or not isinstance(answer, AIMessage)
                 or answer.tool_calls or answer.invalid_tool_calls):
             raise ValueError("历史只接受已完成的用户问答对")
-    groups = _group_messages(messages[offset + 1:])
+    groups = _group_messages(messages[offset + 1:], aliases)
     required = set(pinned_evidence)
     protected = set()
     for i in reversed(range(len(groups))):
@@ -156,7 +178,7 @@ def build_context(
     def assemble(turns, selected, compact):
         prefix = [*messages[:offset], *(m for pair in turns for m in pair), messages[offset]]
         if compact:
-            body, duplicates = _compact_tool_results(selected)
+            body, duplicates = _compact_tool_results(selected, aliases)
         else:
             body = [m for group in selected for m in group.messages]
             duplicates = 0
@@ -169,7 +191,7 @@ def build_context(
     original = report.used_tokens
     total = len(history) + len(groups)
     # 预测压力只触发无损信息精简，不单独触发历史淘汰。
-    if report.projected_overflow_tokens:
+    if report.used_tokens + expected_growth >= trigger * report.max_input_tokens:
         compact = assemble(history, groups, True)
         if compact[1].used_tokens < original:
             view, report, duplicates = compact
@@ -179,8 +201,15 @@ def build_context(
     turns = list(history)
     candidates = sorted(set(kept) - protected, key=lambda i: (bool(groups[i].evidence), i))
     while report.overflow_tokens and (turns or candidates):
-        if turns:
-            turns.pop(0)
+        removable = next((i for i, pair in enumerate(turns) if pair[0].name != "core_memory"), None)
+        # Share capacity until actual overflow. Preserve recent history within its soft allocation.
+        keep_recent = (history_share is not None and removable is not None and candidates
+                       and counter.count_request([m for pair in turns for m in pair], []) <=
+                       history_share * report.max_input_tokens)
+        if removable is not None and not keep_recent:
+            turns.pop(removable)
+        elif not candidates:
+            break
         else:
             kept.remove(candidates.pop(0))
         selected = [groups[i] for i in kept]
@@ -192,5 +221,8 @@ def build_context(
                 view, report, duplicates = raw
 
     report.require_fit()
+    # Record positions before deep copying. Distinct turns can have identical text.
+    retained = {id(pair) for pair in turns}
+    positions = tuple(i for i, pair in enumerate(history) if id(pair) in retained)
     return ContextBuildResult(tuple(m.model_copy(deep=True) for m in view), report,
-                              original, total - len(turns) - len(kept), duplicates)
+                              original, total - len(turns) - len(kept), duplicates, positions)

@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from reportweave.domain.chunks import Chunk
 from reportweave.domain.documents import DocumentVersion, ReportIdentity
@@ -28,6 +28,7 @@ class ChunkArtifact(BaseModel):
     document_version_id: str
     source_sha256: str | None = None
     report_identity: ReportIdentity | None = None
+    lineage: dict = Field(default_factory=dict)
     text_strategy_key: str
     table_strategy_key: str
     stats: ChunkingStats
@@ -60,6 +61,13 @@ def chunk_file(input_path: Path, config: ChunkingConfig, output_path: Path, *,
     if version:
         from reportweave.rag.offline.chunking.rows import enrich
         chunks = enrich(chunks, version.archive_path, version.identity.report_year)
+    artifact = make_artifact(document.document_version_id, document.source_sha256, config, chunks, version.identity if version else None)
+    _write_chunk_result(output_path, artifact)
+    return ChunkingResult(output_path=output_path, stats=artifact.stats)
+
+
+def make_artifact(version_id, digest, config, chunks, identity) -> ChunkArtifact:
+    """归档构建和临时实验共用相同的切片统计及策略标识。"""
     table_count = sum(chunk.kind == "table" for chunk in chunks)
     stats = ChunkingStats(
         total_chunks=len(chunks),
@@ -67,17 +75,15 @@ def chunk_file(input_path: Path, config: ChunkingConfig, output_path: Path, *,
         table_chunks=table_count,
         reference_only_chunks=sum(chunk.usage == "reference_only" for chunk in chunks),
     )
-    artifact = ChunkArtifact(
-        document_version_id=document.document_version_id,
-        source_sha256=document.source_sha256,
-        report_identity=version.identity if version else None,
+    return ChunkArtifact(
+        document_version_id=version_id,
+        source_sha256=digest,
+        report_identity=identity,
         text_strategy_key=config.text_strategy_key,
         table_strategy_key=config.table_strategy_key,
         stats=stats,
         chunks=chunks,
     )
-    _write_chunk_result(output_path, artifact)
-    return ChunkingResult(output_path=output_path, stats=stats)
 
 
 def _resolve_version(document: ParsedDocument, store: DocumentStore) -> DocumentVersion:

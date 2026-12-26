@@ -1,6 +1,6 @@
 """导入全部映射，确保迁移时元数据完整。"""
 
-from . import conversations
+from . import conversations, pipelines
 from .jobs import JobRecord, JobProgress
 from . import access  # 注册权限关联表
 from .users import UserModel

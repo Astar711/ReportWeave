@@ -1,12 +1,21 @@
 """定义一次 Agent 运行的服务端条件和执行状态。"""
 
 from typing import Annotated, Literal, Self
+from os import getenv
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 
 NonEmptyText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 RunStatus = Literal["pending", "running", "completed", "failed", "cancelled", "budget_exhausted", "timed_out"]
+
+
+def configured_tool_limit() -> int:
+    """只读取服务部署参数，客户端和模型均不能修改硬额度。"""
+    value = int(getenv("RW_MAX_TOOL_CALLS", "16"))
+    if value < 0:
+        raise ValueError("RW_MAX_TOOL_CALLS 不能为负")
+    return value
 
 
 class RunContext(BaseModel):

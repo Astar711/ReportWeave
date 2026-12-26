@@ -1,6 +1,7 @@
 """每次运行独立的预算、协作式取消与只读检索重试。"""
 
 import json
+from typing import Literal
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -10,20 +11,76 @@ from random import uniform
 from threading import Event
 from time import monotonic
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from reportweave.agent.runtime.state import RunContext, RunStatus
-from reportweave.agent.tools.contracts import SearchReportInput
+from reportweave.agent.tools.contracts import DeliverySearchInput
+
+
+RowDelivery = Literal["auto", "off", "agent"]
 
 
 class GuardPolicy(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid", strict=True, allow_inf_nan=False)
 
+    row_delivery: RowDelivery = "agent"
+    reflection: Literal["off", "feedback", "revise", "independent"] = "revise"
+    delivery_mode: Literal["legacy", "reference", "incremental", "render"] = "incremental"
+    mode: Literal["fixed", "adaptive", "offload", "metered", "allocated", "guided"] = "allocated"
+    execution: Literal["fixed", "sized", "elastic"] = "fixed"
+    task_state: Literal["baseline", "fields", "scoped", "recover"] = "scoped"
+    memory_input: Literal["current", "catalog", "direct", "adaptive"] = "current"
+    history_search: Literal["full", "progressive"] = "progressive"
+    memory_retrieval: Literal["dense", "hybrid", "diverse", "selective"] = "diverse"
+    session_policy: Literal["legacy", "events", "state", "agent"] = "agent"
+    memory_mode: Literal["classic", "layered", "episodic", "semantic"] = "episodic"
+    evidence_view: Literal["full", "offload", "layered", "working"] = "offload"
+
+    max_total_tokens: int = Field(default=150000, gt=0)
+    max_cost_usd: float | None = Field(default=None, gt=0)
     attempt_timeout: float = Field(default=30, gt=0)
     max_search_attempts: int = Field(default=2, ge=1, le=10)
     backoff_seconds: float = Field(default=0.2, ge=0)
     max_repairs: int = Field(default=2, ge=0, le=10)
     repeat_limit: int = Field(default=2, ge=2)
+
+    @property
+    def model_aware(self):
+        return self.mode in ("metered", "allocated", "guided")
+
+    @model_validator(mode="before")
+    @classmethod
+    def compatible_defaults(cls, data):
+        # 按需展示依赖按号回读。保留旧视图、生命周期和状态对照的原始默认行为。
+        if isinstance(data, dict) and (data.get("memory_mode", "episodic") not in ("episodic", "semantic")
+                                      or data.get("task_state", "scoped") != "scoped"
+                                      or data.get("session_policy", "agent") != "agent"):
+            data = {"history_search": "full", **data}
+        # 旧计量或交付协议没有分层视图，保留原投影。显式配置仍由下方校验。
+        if isinstance(data, dict) and (data.get("mode", "allocated") != "allocated"
+                                      or data.get("delivery_mode") in ("legacy", "reference")):
+            data = {"evidence_view": "full", **data}
+        # 单独回退旧协议时关闭反思，显式指定的不兼容组合仍交由下方校验。
+        if isinstance(data, dict) and data.get("delivery_mode") in ("legacy", "reference"):
+            return {"reflection": "off", **data}
+        return data
+
+    @model_validator(mode="after")
+    def reflection_requires_submissions(self):
+        if self.history_search == "progressive" and self.memory_mode not in ("episodic", "semantic"):
+            raise ValueError("按需搜索要求可按轮回读的历史视图")
+        if self.memory_input != "current" and (
+            self.session_policy != "agent" or self.task_state != "scoped"
+            or self.memory_mode not in ("episodic", "semantic")
+        ):
+            raise ValueError("结构化记忆输入要求 agent、scoped 和可回读的跨轮档案")
+        if self.evidence_view != "full" and (self.mode != "allocated" or self.delivery_mode not in ("incremental", "render")):
+            raise ValueError("分层视图需要 allocated 和证据会话")
+        if self.execution != "fixed" and (self.mode != "allocated" or self.delivery_mode not in ("incremental", "render")):
+            raise ValueError("自适应工具预算需要 allocated 计量和证据会话")
+        if self.reflection != "off" and self.delivery_mode not in ("incremental", "render"):
+            raise ValueError("反思需要 incremental 或 render 交付协议")
+        return self
 
 
 class CancellationToken:
@@ -65,6 +122,7 @@ current_control: ContextVar[CallControl | None] = ContextVar("reportweave_contro
 class RunGuards:
     def __init__(self, context: RunContext, policy: GuardPolicy, token: CancellationToken):
         self.context = context
+        self.tool_limit = context.max_tool_calls
         self.policy = policy
         self.token = token
         self.deadline = monotonic() + context.timeout_seconds
@@ -102,7 +160,7 @@ class RunGuards:
 
     def check_batch(self, size: int) -> None:
         self.check_model()  # 必须留出下一轮模型调用以解释结果。
-        if self.tool_calls + size > self.context.max_tool_calls:
+        if self.tool_calls + size > min(self.tool_limit, self.context.max_tool_calls):
             raise RunStopped("budget_exhausted", "剩余工具预算不足以执行本轮请求")
 
     @contextmanager
@@ -124,7 +182,7 @@ class RunGuards:
         args = call["args"]
         if call["name"] == "search_report_content":
             try:
-                args = SearchReportInput.model_validate(args).model_dump()
+                args = DeliverySearchInput.model_validate(args).model_dump(exclude={"delivery_policy"})
             except ValidationError:
                 pass  # 由注册层返回统一的参数错误。
         key = json.dumps([call["name"], args], sort_keys=True, ensure_ascii=False)

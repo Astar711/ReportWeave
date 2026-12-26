@@ -115,11 +115,13 @@ def income_rows(chunk, year, page, lines):
     # 逐列核对位置，防止空列、附注编号或公司口径被当成合并金额。
     anchors = [w[2] if combined else w[0] for w in lines[end][3] if w[4].rstrip("年度") in (str(year), str(year-1))]
     count = 4 if combined else 2
-    if len(anchors) != count:
+    if len(anchors) != count or any(b - a <= 10 for a, b in zip(anchors, anchors[1:])):
         return
     if combined:
         scopes = lines[end+1][3]
-        if len(scopes) != 4 or any(abs(w[2]-x) > 6 for x, w in zip(anchors, scopes)):
+        # “公司”只在此并列报表、完整同序表头下对应母公司，不把普通“公司”标签当口径。
+        if ([compact(w[4]) for w in scopes] != ["合并", "合并", "公司", "公司"]
+                or any(abs(w[2]-x) > 6 for x, w in zip(anchors, scopes))):
             return
     parents = {compact(c.text) for c in chunk.table.cells if c.source.pdf_page == page}
     for i in range(end+1, min(end+25, len(lines))):
@@ -141,24 +143,29 @@ def income_rows(chunk, year, page, lines):
                    for x, w in zip(anchors, numbers)):
             continue
         source = SourceLocation(pdf_page=page, bbox=box)
-        raw = tuple(w[4] for w in numbers[:2])
-        amounts = tuple(f"{int(v.replace(',', ''))*1000:,.2f}" for v in raw) if combined else raw
-        row = RowEvidence(parent_chunk_id=chunk.chunk_id, label=label, years=(year,year-1),
-                          amounts=amounts, scope="合并", source=source)
-        # 保留千元原文，给现有核验器另列确定换算后的元值。
-        content = f"{title}（合并口径）\n"
-        if combined:
-            content += f"原表人民币千元 {label} | 合并{year}年度：{raw[0]} | 合并{year-1}年度：{raw[1]}\n"
-        content += f"单位：人民币元\n{label} | {year}年度：{amounts[0]} | {year-1}年度：{amounts[1]}"
-        cells = tuple(TableCell(row_index=i, column_index=j, text=w[4], source=source, row_source=source)
-                      for j,w in enumerate(words[:-2] if combined else words))
-        table = TableChunkContent(title=title, unit="元", currency="人民币", cells=cells,
-                                  title_source=SourceLocation(pdf_page=page,bbox=lines[start][2]),
-                                  unit_source=SourceLocation(pdf_page=page,bbox=lines[end-1][2]))
-        key = sha256(("income-row-v1:"+row.model_dump_json()+content).encode()).hexdigest()
-        yield Chunk(chunk_id=key, document_version_id=chunk.document_version_id, kind="table",
-                    text=content, section_path=chunk.section_path, sources=(source,), usage="evidence",
-                    table=table, row_evidence=row)
+        # 口径和财年同时定位。两条证据共用原行坐标，保留各自的原始列号和千元值。
+        for offset, scope in ((0, "合并"), (2, "母公司")) if combined else ((0, "合并"),):
+            raw = tuple(w[4] for w in numbers[offset:offset+2])
+            amounts = tuple(f"{int(v.replace(',', ''))*1000:,.2f}" for v in raw) if combined else raw
+            row = RowEvidence(parent_chunk_id=chunk.chunk_id, label=label, years=(year,year-1),
+                              amounts=amounts, scope=scope, source=source)
+            content = f"{title}（{scope}口径）\n"
+            if combined:
+                original = "公司" if scope == "母公司" else "合并"
+                content += (f"原表人民币千元 {label} | {original}{year}年度：{raw[0]} | "
+                            f"{original}{year-1}年度：{raw[1]}\n")
+            content += f"单位：人民币元\n{label} | {year}年度：{amounts[0]} | {year-1}年度：{amounts[1]}"
+            first = len(words) - count
+            cells = tuple(TableCell(row_index=i, column_index=j, text=w[4], source=source, row_source=source)
+                          for j,w in enumerate(words) if j < first or first+offset <= j < first+offset+2)
+            table = TableChunkContent(title=title if not offset else f"{title}（母公司口径）",
+                                      unit="元", currency="人民币", cells=cells,
+                                      title_source=SourceLocation(pdf_page=page,bbox=lines[start][2]),
+                                      unit_source=SourceLocation(pdf_page=page,bbox=lines[end-1][2]))
+            key = sha256(("income-row-v1:"+row.model_dump_json()+content).encode()).hexdigest()
+            yield Chunk(chunk_id=key, document_version_id=chunk.document_version_id, kind="table",
+                        text=content, section_path=chunk.section_path, sources=(source,), usage="evidence",
+                        table=table, row_evidence=row)
 
 
 def enrich(chunks: tuple[Chunk, ...], pdf: Path, year: int) -> tuple[Chunk, ...]:
@@ -179,7 +186,7 @@ def enrich(chunks: tuple[Chunk, ...], pdf: Path, year: int) -> tuple[Chunk, ...]
                     if page not in pages:
                         pages[page] = page_text_rows(doc[page-1], include_words=True)
                     for item in income_rows(chunk, year, page, pages[page]):
-                        anchor = (page, item.row_evidence.label)
+                        anchor = (page, item.row_evidence.label, item.row_evidence.scope)
                         if anchor not in seen:
                             result.append(item)
                             seen.add(anchor)

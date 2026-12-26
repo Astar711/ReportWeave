@@ -2,11 +2,12 @@
 
 from reportweave.observability import tracing as obs
 from dataclasses import dataclass
+from reportweave.domain.finance.formulas import RATIOS
 
 from reportweave.application.answering.charts import chart_with_sources
 from reportweave.application.answering.reader_text import reader_text
 from reportweave.application.verification.manual import ReviewMaterial
-from reportweave.application.workflows.cross_period_check.rules import compare, converted_base, UnconfirmedBasis
+from reportweave.domain.finance.comparison import compare, converted_base, UnconfirmedBasis
 from reportweave.domain.calculations import Calculation, PointSource
 from reportweave.domain.answers import Answer, Citation, Fact
 from reportweave.domain.requirements import TaskRequirements
@@ -44,8 +45,8 @@ def assemble(answer: Answer, task: TaskRequirements, materials: tuple[ReviewMate
         if {pair.left, pair.right} & (answer.unavailable | answer.pending_ids):
             continue
         left, right = facts[pair.left], facts[pair.right]
-        if pair.operation == "growth" and requirements[left.id].stock_code != requirements[right.id].stock_code:
-            raise ValueError("增长率必须使用同一企业的数据")
+        if pair.operation in {"growth", *RATIOS} and requirements[left.id].stock_code != requirements[right.id].stock_code:
+            raise ValueError("计算比率必须使用同一企业的数据")
         proof = (proofs or {}).get((left.id, right.id))
         try:
             value, unit = compare(left, right, pair.operation, verified_columns=bool(proof))
@@ -54,16 +55,20 @@ def assemble(answer: Answer, task: TaskRequirements, materials: tuple[ReviewMate
             notices.append(f"限制：{left.year} 年与 {right.year} 年{left.metric}未计算，{exc}。")
             continue
         records.append(Calculation(
-            id=f"calc_{index}", operation="growth" if pair.operation == "growth" else "difference",
+            id=f"calc_{index}", operation="difference" if pair.operation == "compare" else pair.operation,
             operand_fact_ids=(left.id, right.id), base_value=converted_base(left, right),
             result=value, unit=unit, comparative_row=proof))
+        if pair.operation in RATIOS:
+            calculations.append(f"{requirements[left.id].stock_code} {left.year} 年{RATIOS[pair.operation][0]}为 {value:f}%")
+            continue
         label = "增长率" if pair.operation == "growth" else "差额"
         note = "（按本期报表两列披露值计算）" if proof else ""
         lhs = f"{requirements[left.id].stock_code} {left.year} 年"
         rhs = f"{requirements[right.id].stock_code} {right.year} 年"
         calculations.append(f"{lhs}相对 {rhs}的{left.metric}{label}为 {value:f}{unit}{note}")
     # 合并正文与事实引用，按首次出现的顺序去重。
-    citations = tuple(dict.fromkeys((*answer.citations, *(f.citation for f in answer.facts))))
+    citations = tuple(dict.fromkeys((*answer.citations, *(f.citation for f in answer.facts),
+                                     *(t.citation for t in answer.text_facts))))
     notes = ["限制：" + " ".join(s.splitlines()) for s in answer.limitations]
     text = "\n\n".join([answer.text, *calculations, *notes])
     if materials or blocked or facts_only:

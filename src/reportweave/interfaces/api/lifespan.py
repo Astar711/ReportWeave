@@ -1,6 +1,9 @@
 from contextlib import contextmanager
 from pathlib import Path
 from threading import Lock
+from dataclasses import replace
+from reportweave.application.rag.workbench import Workbench
+from reportweave.rag.online.pipeline import execute
 
 from sqlalchemy import text
 
@@ -22,7 +25,7 @@ from reportweave.interfaces.runtime import build_chat, check_control, search_run
 class Services:
     """进程共享无用户状态的服务；测试可注入隔离资源。"""
 
-    def __init__(self, db, documents, manifest, chat_factory, probe):
+    def __init__(self, db, documents, manifest, chat_factory, probe, debug_search=None):
         """同一清单同时用于授权、检索和原页。"""
         self.db, self.probe = db, probe
         self.auth, self.access = Authentication(db), AccessPolicy(db)
@@ -30,11 +33,12 @@ class Services:
         self.reports = ReportReader(self.access, documents, manifest)
         self.conversations = ConversationHistory(db, documents, manifest)
         self.turns = TurnWorkflow(self.conversations, chat_factory)
+        self.rag = Workbench(self.access, self.reports, debug_search)
 
     def ready(self):
         """核对真实迁移版本与本地检索后端。"""
         with self.db.engine.connect() as conn:
-            if conn.scalar(text("SELECT version_num FROM alembic_version")) != "0008":
+            if conn.scalar(text("SELECT version_num FROM alembic_version")) != "0012":
                 raise RuntimeError("迁移版本不匹配")
         self.probe()
 
@@ -61,13 +65,15 @@ def production():
                 if search.fts.count_records() != manifest.lexical.record_count:
                     raise RuntimeError("索引记录数不一致")
 
-            def guarded_search(**kwargs):
+            def guarded_search(*, profile=None, observe=None, **kwargs):
                 """串行使用进程共享的编码、精排与原块缓存。"""
                 while not lock.acquire(timeout=0.1):
                     check_control()
                 try:
                     check_control()
-                    return search(**kwargs)
+                    if profile is None:
+                        return search(**kwargs)
+                    return execute(replace(search, observe_ranks=observe),profile,**kwargs)
                 finally:
                     lock.release()
 
@@ -75,12 +81,19 @@ def production():
                 """缺少本次请求的授权解析器时拒绝服务。"""
                 raise PermissionError("缺少请求授权")
 
+            def encode_memory(text):
+                with lock:
+                    return search.embedder.embed([text])[0]
+
             def factory(store):
                 """DeepSeek 客户端含可变调用计数，必须按轮隔离。"""
                 client = model.model_copy(update={"calls": []})
-                return build_chat(docs, guarded_search, deny, client, None, store, coordinator)
+                return build_chat(docs, guarded_search, deny, client, None, store, coordinator, memory_encode=encode_memory)
 
-            yield Services(db, docs, lambda: manifest, factory, probe)
+            from reportweave.application.rag.experiment import run_trial
+            services = Services(db, docs, lambda: manifest, factory, probe, guarded_search)
+            services.rag.trial = lambda data, plan, auth: run_trial(data, plan, search, lock, auth)
+            yield services
     finally:
         tracing.shutdown()
         db.close()

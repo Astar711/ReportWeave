@@ -29,6 +29,18 @@ def test_plain_amount_requires_grounding():
     assert not check_amounts(Answer(text="相差1亿元"), ("差额为10000万元",))
 
 
+@pytest.mark.parametrize("text, calculation", [
+    ("相差 **1.5** 千元", "差额为1500元"),
+    ("增长 12.5％", "增长12.5%"),
+    ("下降 3%", "下降3％"),
+])
+def test_display_unit_grounding(text, calculation):
+    """正文和局限说明都需依据，等价单位可通过。"""
+    assert check_amounts(Answer(text=text), ())
+    assert check_amounts(Answer(text="说明", limitations=(text,)), ())
+    assert not check_amounts(Answer(text=text), (calculation,))
+
+
 def test_reference_only_not_accepted():
     scope = ReportScope("i", (ScopedReport("000858", 2024, "d"),))
     ref = Citation(document_version_id="d", chunk_id="c", pdf_page=3, quote="资料")

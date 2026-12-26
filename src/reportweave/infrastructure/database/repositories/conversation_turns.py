@@ -28,6 +28,25 @@ class TurnRepository:
                                 ConversationTurn.document_version_ids.contained_by(visible))
         return self.s.scalars(query.order_by(ConversationTurn.id.desc()).offset(offset).limit(limit)).all()[::-1]
 
+    def memory_window(self, owner: UUID, key: UUID, limit: int):
+        """滚动档案之外只补仍有效的两个常驻来源；权限仍由执行器逐轮复核。"""
+        from sqlalchemy.orm import aliased
+
+        window = self.recent(owner, key, limit)
+        if len(window) < limit:
+            return window
+        prior = ConversationTurn
+        edit = aliased(ConversationTurn)
+        removed = select(edit.id).where(
+            edit.conversation_id == key, edit.id > prior.id,
+            edit.memory["removed"].astext == prior.run_id,
+        ).correlate(prior).exists()
+        active = select(prior).where(
+            prior.conversation_id == key, prior.memory["quote"].astext != "", ~removed,
+        ).order_by(prior.id.desc()).limit(2)
+        pins = self.s.scalars(active).all()
+        return [r for r in reversed(pins) if r.id < window[0].id] + window
+
     def append(self, owner: UUID, key: UUID, turn: SessionTurn, delivery: dict):
         """历史、证据与结构化结果共同提交，失败时连同更新时间一起回滚。"""
         row = self.conversations.owned(owner, key, lock=True)

@@ -3,7 +3,7 @@
 import re
 
 _TERMS = {
-    "list_reports": "年报目录", "search_report_content": "年报检索",
+    "use_skill": "专业分析", "list_reports": "年报目录", "search_report_content": "年报检索",
     "verification_feedback": "核对意见", "row_evidence": "表格原文",
     "pending_review": "待核实资料", "reference_only": "定位线索",
     "document_version_id": "年报版本", "chunk_id": "原文位置",

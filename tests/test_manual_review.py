@@ -2,6 +2,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
+from langchain_core.messages import ToolMessage
 from pydantic import ValidationError
 
 from reportweave.agent.tools.contracts import ReportSearchHit, SearchReportResult
@@ -15,7 +16,7 @@ def exchange(version, year, text, usage):
     hit = ReportSearchHit(document_version_id=version, chunk_id="c", text=text, usage=usage,
                           sources=[dict(pdf_page=5)], table_title="合并利润表")
     call = dict(name="search_report_content", args=dict(stock_code="000858", report_year=year, query="营业收入"))
-    return call, SimpleNamespace(content=SearchReportResult(hits=(hit,)).model_dump_json())
+    return call, ToolMessage(tool_call_id='test', content=SearchReportResult(hits=(hit,)).model_dump_json())
 
 
 @pytest.fixture

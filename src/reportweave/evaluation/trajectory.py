@@ -12,6 +12,8 @@ def inspect_calls(case, turn, facts):
     """检查请求意图与参数，区分无效请求和有效检索未命中。"""
     from reportweave.agent.tools.contracts import ListReportsInput, SearchReportInput
 
+    from .legacy_skill import SkillInput
+
     targets = {s["doc"] for key in case.targets for s in facts[key]["sources"]}
     seen = set()
     checks = []
@@ -19,10 +21,10 @@ def inspect_calls(case, turn, facts):
         for tool in action["tools"]:
             name = tool["name"]
             problems = []
-            if name != LIST and (name != SEARCH or not targets):
+            if name not in (LIST, "use_skill") and (name != SEARCH or not targets):
                 problems.append("unexpected_tool")
             try:
-                args = {LIST: ListReportsInput, SEARCH: SearchReportInput}[name].model_validate(tool["args"])
+                args = {LIST: ListReportsInput, SEARCH: SearchReportInput, "use_skill": SkillInput}[name].model_validate(tool["args"])
             except (KeyError, ValueError):
                 problems.append("invalid_args")
             else:

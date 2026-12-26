@@ -1260,6 +1260,992 @@
         }
       }
     },
+    "/api/v1/rag/components": {
+      "get": {
+        "tags": [
+          "RAG 工作台"
+        ],
+        "summary": "Components",
+        "operationId": "components_api_v1_rag_components_get",
+        "parameters": [
+          {
+            "name": "x-requested-with",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rag/{library}": {
+      "get": {
+        "tags": [
+          "RAG 工作台"
+        ],
+        "summary": "Describe",
+        "operationId": "describe_api_v1_rag__library__get",
+        "parameters": [
+          {
+            "name": "library",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Library"
+            }
+          },
+          {
+            "name": "x-requested-with",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rag/{library}/profiles": {
+      "post": {
+        "tags": [
+          "RAG 工作台"
+        ],
+        "summary": "Save",
+        "operationId": "save_api_v1_rag__library__profiles_post",
+        "parameters": [
+          {
+            "name": "library",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Library"
+            }
+          },
+          {
+            "name": "x-requested-with",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PipelineSnapshot"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rag/{library}/releases": {
+      "post": {
+        "tags": [
+          "RAG 工作台"
+        ],
+        "summary": "Publish",
+        "operationId": "publish_api_v1_rag__library__releases_post",
+        "parameters": [
+          {
+            "name": "library",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Library"
+            }
+          },
+          {
+            "name": "x-requested-with",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Publish"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rag/{library}/preview": {
+      "post": {
+        "tags": [
+          "RAG 工作台"
+        ],
+        "summary": "Sample",
+        "operationId": "sample_api_v1_rag__library__preview_post",
+        "parameters": [
+          {
+            "name": "library",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Library"
+            }
+          },
+          {
+            "name": "x-requested-with",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Preview"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rag/{library}/debug": {
+      "post": {
+        "tags": [
+          "RAG 工作台"
+        ],
+        "summary": "Debug",
+        "operationId": "debug_api_v1_rag__library__debug_post",
+        "parameters": [
+          {
+            "name": "library",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Library"
+            }
+          },
+          {
+            "name": "x-requested-with",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Debug"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rag/{library}/experiments": {
+      "post": {
+        "tags": [
+          "RAG 工作台"
+        ],
+        "summary": "Experiment",
+        "description": "鉴权后才读表单。单进程仅接收一个实验，限制临时文件和 GPU 排队。",
+        "operationId": "experiment_api_v1_rag__library__experiments_post",
+        "parameters": [
+          {
+            "name": "library",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Library"
+            }
+          },
+          {
+            "name": "x-requested-with",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "pdf",
+                  "plan"
+                ],
+                "properties": {
+                  "pdf": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "mineru": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "archive": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "remember": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "plan": {
+                    "type": "string",
+                    "description": "JSON 实验配置"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rag/{library}/builds": {
+      "post": {
+        "tags": [
+          "RAG 工作台"
+        ],
+        "summary": "Enqueue",
+        "operationId": "enqueue_api_v1_rag__library__builds_post",
+        "parameters": [
+          {
+            "name": "library",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Library"
+            }
+          },
+          {
+            "name": "x-requested-with",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuildRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "RAG 工作台"
+        ],
+        "summary": "Builds",
+        "operationId": "builds_api_v1_rag__library__builds_get",
+        "parameters": [
+          {
+            "name": "library",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Library"
+            }
+          },
+          {
+            "name": "x-requested-with",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rag/{library}/builds/{key}/cancel": {
+      "post": {
+        "tags": [
+          "RAG 工作台"
+        ],
+        "summary": "Cancel Build",
+        "operationId": "cancel_build_api_v1_rag__library__builds__key__cancel_post",
+        "parameters": [
+          {
+            "name": "library",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Library"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Key"
+            }
+          },
+          {
+            "name": "x-requested-with",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rag/{library}/benchmark": {
+      "get": {
+        "tags": [
+          "RAG 工作台"
+        ],
+        "summary": "Benchmark Catalog",
+        "operationId": "benchmark_catalog_api_v1_rag__library__benchmark_get",
+        "parameters": [
+          {
+            "name": "library",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Library"
+            }
+          },
+          {
+            "name": "x-requested-with",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "RAG 工作台"
+        ],
+        "summary": "Benchmark Run",
+        "operationId": "benchmark_run_api_v1_rag__library__benchmark_post",
+        "parameters": [
+          {
+            "name": "library",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Library"
+            }
+          },
+          {
+            "name": "x-requested-with",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Benchmark"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rag/{library}/history": {
+      "get": {
+        "tags": [
+          "RAG 工作台"
+        ],
+        "summary": "Experiments",
+        "operationId": "experiments_api_v1_rag__library__history_get",
+        "parameters": [
+          {
+            "name": "library",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Library"
+            }
+          },
+          {
+            "name": "x-requested-with",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rag/{library}/history/{key}": {
+      "get": {
+        "tags": [
+          "RAG 工作台"
+        ],
+        "summary": "Detail",
+        "operationId": "detail_api_v1_rag__library__history__key__get",
+        "parameters": [
+          {
+            "name": "library",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Library"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Key"
+            }
+          },
+          {
+            "name": "x-requested-with",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "RAG 工作台"
+        ],
+        "summary": "Remove",
+        "operationId": "remove_api_v1_rag__library__history__key__delete",
+        "parameters": [
+          {
+            "name": "library",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Library"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Key"
+            }
+          },
+          {
+            "name": "x-requested-with",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rag/{library}/lifecycle": {
+      "get": {
+        "tags": [
+          "RAG 工作台"
+        ],
+        "summary": "Pointers",
+        "operationId": "pointers_api_v1_rag__library__lifecycle_get",
+        "parameters": [
+          {
+            "name": "library",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Library"
+            }
+          },
+          {
+            "name": "x-requested-with",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "RAG 工作台"
+        ],
+        "summary": "Change",
+        "operationId": "change_api_v1_rag__library__lifecycle_post",
+        "parameters": [
+          {
+            "name": "library",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Library"
+            }
+          },
+          {
+            "name": "x-requested-with",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeIndex"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/reports": {
       "get": {
         "tags": [
@@ -2277,6 +3263,70 @@
         "title": "AnswerView",
         "description": "实时交付和历史回放共用白名单。"
       },
+      "Benchmark": {
+        "properties": {
+          "index_version": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Index Version"
+          },
+          "dataset": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Dataset"
+          },
+          "cases": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "minItems": 1,
+            "title": "Cases"
+          },
+          "strategies": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Retrieval"
+            },
+            "type": "object",
+            "maxProperties": 3,
+            "minProperties": 1,
+            "title": "Strategies"
+          },
+          "k": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "K"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "index_version",
+          "dataset",
+          "cases",
+          "strategies",
+          "k"
+        ],
+        "title": "Benchmark"
+      },
+      "BuildRequest": {
+        "properties": {
+          "profile": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Profile"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "profile"
+        ],
+        "title": "BuildRequest"
+      },
       "Calculation": {
         "properties": {
           "id": {
@@ -2289,7 +3339,10 @@
             "type": "string",
             "enum": [
               "growth",
-              "difference"
+              "difference",
+              "gross_margin",
+              "net_margin",
+              "debt_ratio"
             ],
             "title": "Operation"
           },
@@ -2310,6 +3363,12 @@
             "maxItems": 2,
             "minItems": 2,
             "title": "Operand Fact Ids"
+          },
+          "formula_version": {
+            "type": "string",
+            "const": "v1",
+            "title": "Formula Version",
+            "default": "v1"
           },
           "base_value": {
             "type": "string",
@@ -2380,6 +3439,38 @@
         "title": "Change",
         "description": "个人改密时还需验证旧密码。"
       },
+      "ChangeIndex": {
+        "properties": {
+          "target": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Target"
+          },
+          "expected": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Expected"
+          },
+          "operation": {
+            "type": "string",
+            "enum": [
+              "activate",
+              "rollback",
+              "inspect",
+              "retire"
+            ],
+            "title": "Operation"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "target",
+          "expected",
+          "operation"
+        ],
+        "title": "ChangeIndex"
+      },
       "Citation": {
         "properties": {
           "document_version_id": {
@@ -2442,6 +3533,34 @@
         ],
         "title": "ConversationView",
         "description": "不公开用户 ID 或历史摘要。"
+      },
+      "Debug": {
+        "properties": {
+          "document": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Document"
+          },
+          "query": {
+            "type": "string",
+            "maxLength": 512,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Query"
+          },
+          "retrieval": {
+            "$ref": "#/components/schemas/Retrieval"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "document",
+          "query",
+          "retrieval"
+        ],
+        "title": "Debug"
       },
       "Fact": {
         "properties": {
@@ -2906,6 +4025,63 @@
         "title": "Permission",
         "description": "应用层各受控操作的稳定标识。"
       },
+      "PipelineSnapshot": {
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Schema Version",
+            "default": 1
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "slicing": {
+            "$ref": "#/components/schemas/Slicing",
+            "default": {
+              "text_strategy": "section",
+              "table_strategy": "rows",
+              "max_chars": 500,
+              "overlap": 40,
+              "include_section_path": false,
+              "rows_per_chunk": 8,
+              "data_token_budget": 256,
+              "vector_index": "hnsw",
+              "parser": "pymupdf",
+              "strip_headers": true,
+              "normalize_tables": true,
+              "link_tables": true,
+              "docling_ocr": false,
+              "detect_tables": true,
+              "clean": true
+            }
+          },
+          "retrieval": {
+            "$ref": "#/components/schemas/Retrieval",
+            "default": {
+              "mode": "hybrid",
+              "aliases": true,
+              "recall_limit": 30,
+              "rrf_k": 60,
+              "fusion_limit": 20,
+              "rerank": true,
+              "rerank_batch_size": 4,
+              "rerank_max_length": 512,
+              "expand_neighbors": true,
+              "result_limit": 5
+            }
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "PipelineSnapshot"
+      },
       "PointSource": {
         "properties": {
           "kind": {
@@ -2931,6 +4107,60 @@
         ],
         "title": "PointSource",
         "description": "定位到同一轮的事实或计算，避免按数值匹配重复点。"
+      },
+      "Preview": {
+        "properties": {
+          "document": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Document"
+          },
+          "page": {
+            "type": "integer",
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Page"
+          },
+          "slicing": {
+            "$ref": "#/components/schemas/Slicing"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "document",
+          "page",
+          "slicing"
+        ],
+        "title": "Preview"
+      },
+      "Publish": {
+        "properties": {
+          "profile": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Profile"
+          },
+          "expected_release": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Release"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "profile",
+          "expected_release"
+        ],
+        "title": "Publish"
       },
       "Question": {
         "properties": {
@@ -2968,6 +4198,80 @@
         ],
         "title": "Reset",
         "description": "临时密码。"
+      },
+      "Retrieval": {
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "hybrid",
+              "bm25",
+              "dense"
+            ],
+            "title": "Mode",
+            "default": "hybrid"
+          },
+          "aliases": {
+            "type": "boolean",
+            "title": "Aliases",
+            "default": true
+          },
+          "recall_limit": {
+            "type": "integer",
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Recall Limit",
+            "default": 30
+          },
+          "rrf_k": {
+            "type": "integer",
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Rrf K",
+            "default": 60
+          },
+          "fusion_limit": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Fusion Limit",
+            "default": 20
+          },
+          "rerank": {
+            "type": "boolean",
+            "title": "Rerank",
+            "default": true
+          },
+          "rerank_batch_size": {
+            "type": "integer",
+            "maximum": 8.0,
+            "minimum": 1.0,
+            "title": "Rerank Batch Size",
+            "default": 4
+          },
+          "rerank_max_length": {
+            "type": "integer",
+            "maximum": 512.0,
+            "minimum": 8.0,
+            "title": "Rerank Max Length",
+            "default": 512
+          },
+          "expand_neighbors": {
+            "type": "boolean",
+            "title": "Expand Neighbors",
+            "default": true
+          },
+          "result_limit": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Result Limit",
+            "default": 5
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Retrieval"
       },
       "ReviewView": {
         "properties": {
@@ -3044,6 +4348,110 @@
         ],
         "title": "ScopedReport",
         "description": "授权范围内可供工具解析的年报版本。"
+      },
+      "Slicing": {
+        "properties": {
+          "text_strategy": {
+            "type": "string",
+            "enum": [
+              "section",
+              "fixed"
+            ],
+            "title": "Text Strategy",
+            "default": "section"
+          },
+          "table_strategy": {
+            "type": "string",
+            "enum": [
+              "rows",
+              "whole",
+              "tokens"
+            ],
+            "title": "Table Strategy",
+            "default": "rows"
+          },
+          "max_chars": {
+            "type": "integer",
+            "maximum": 4096.0,
+            "minimum": 64.0,
+            "title": "Max Chars",
+            "default": 500
+          },
+          "overlap": {
+            "type": "integer",
+            "maximum": 512.0,
+            "minimum": 0.0,
+            "title": "Overlap",
+            "default": 40
+          },
+          "include_section_path": {
+            "type": "boolean",
+            "title": "Include Section Path",
+            "default": false
+          },
+          "rows_per_chunk": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Rows Per Chunk",
+            "default": 8
+          },
+          "data_token_budget": {
+            "type": "integer",
+            "maximum": 4096.0,
+            "minimum": 32.0,
+            "title": "Data Token Budget",
+            "default": 256
+          },
+          "vector_index": {
+            "type": "string",
+            "enum": [
+              "hnsw",
+              "exact"
+            ],
+            "title": "Vector Index",
+            "default": "hnsw"
+          },
+          "parser": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,31}$",
+            "title": "Parser",
+            "default": "pymupdf"
+          },
+          "strip_headers": {
+            "type": "boolean",
+            "title": "Strip Headers",
+            "default": true
+          },
+          "normalize_tables": {
+            "type": "boolean",
+            "title": "Normalize Tables",
+            "default": true
+          },
+          "link_tables": {
+            "type": "boolean",
+            "title": "Link Tables",
+            "default": true
+          },
+          "docling_ocr": {
+            "type": "boolean",
+            "title": "Docling Ocr",
+            "default": false
+          },
+          "detect_tables": {
+            "type": "boolean",
+            "title": "Detect Tables",
+            "default": true
+          },
+          "clean": {
+            "type": "boolean",
+            "title": "Clean",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Slicing"
       },
       "Status": {
         "properties": {

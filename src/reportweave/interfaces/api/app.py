@@ -9,7 +9,7 @@ from reportweave.application.execution.progress_replay import ProgressReplay
 from .dependencies import Services
 from .errors import register_errors
 from .lifespan import production
-from .routes import employees, permissions, authentication, jobs, conversations, knowledge_bases, reports
+from .routes import employees, permissions, authentication, jobs, conversations, knowledge_bases, rag, reports
 from .security import LoginLimiter, check_write
 from .settings import ApiSettings
 
@@ -63,7 +63,7 @@ def create_app(provider=production, settings: ApiSettings | None = None):
             raise HTTPException(503, "依赖不可用") from None
         return {"ready": True}
 
-    for module in (authentication, employees, permissions, knowledge_bases, reports, conversations, jobs):
+    for module in (authentication, employees, permissions, knowledge_bases, rag, reports, conversations, jobs):
         app.include_router(module.router, prefix="/api/v1", dependencies=[Depends(check_write)])
     return app
 

@@ -10,8 +10,9 @@ class Calculation(Contract):
     """操作数有序，第二项是基期。换算后两个金额使用左侧单位。"""
 
     id: Text
-    operation: Literal["growth", "difference"]
+    operation: Literal["growth", "difference", "gross_margin", "net_margin", "debt_ratio"]
     operand_fact_ids: tuple[Text, Text]
+    formula_version: Literal["v1"] = "v1"
     base_value: Decimal
     result: Decimal
     unit: Text

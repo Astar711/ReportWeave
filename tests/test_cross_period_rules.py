@@ -2,7 +2,7 @@ from decimal import Decimal
 
 import pytest
 
-from reportweave.application.workflows.cross_period_check.rules import compare
+from reportweave.domain.finance.comparison import compare
 from reportweave.domain.answers import Fact
 
 

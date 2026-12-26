@@ -31,10 +31,10 @@ def traces(monkeypatch):
     provider.shutdown()
 
 
-def ask(client):
+def ask(client, question="我能查看哪些年报"):
     """创建隔离会话，等到后台终态再取鉴权详情。"""
     key = client.post("/api/v1/conversations").json()["id"]
-    response = client.post(BASE, json={"conversation_id": key, "question": "我能查看哪些年报"},
+    response = client.post(BASE, json={"conversation_id": key, "question": question},
                            headers={"Idempotency-Key": uuid4().hex})
     url = BASE + "/" + response.json()["task_id"]
     assert "event: end" in client.get(url + "/events").text
@@ -54,7 +54,8 @@ def test_blocker(web, enterprise, access_db, traces, monkeypatch, reason, hint):
         monkeypatch.setattr(TurnRepository, "append", Mock(side_effect=RuntimeError("private-secret")))
     web.verifier = DefaultAnswerVerifier(ModelJudge(judge))
     with web.client(enterprise.token) as client:
-        result = ask(client)
+        # 目录直答按 P1 设计不进评审。追踪评审失败时需要开放式输入。
+        result = ask(client, "如何理解年报中的经营风险")
         assert result["status"] == "failed" and hint in result["failure_hint"], result
         with access_db.sessions() as session:
             row = session.scalar(select(JobRecord).filter_by(task_id=UUID(result["task_id"])))
@@ -63,7 +64,7 @@ def test_blocker(web, enterprise, access_db, traces, monkeypatch, reason, hint):
     spans = traces.get_finished_spans()
     root, = [s for s in spans if s.name == "chat.task"]
     assert root.attributes["rw.blocker"] == reason and format(root.context.trace_id, "032x") == trace_id
-    for text in ("private-secret", "敏感原文", "我能查看哪些年报", enterprise.token):
+    for text in ("private-secret", "敏感原文", "如何理解年报中的经营风险", enterprise.token):
         assert text not in "".join(s.to_json() for s in spans)
 
 
@@ -114,7 +115,7 @@ def test_phoenix(web, enterprise, monkeypatch):
     try:
         web.verifier = DefaultAnswerVerifier(ModelJudge(lambda _: {"status": "pass"}))
         with web.client(enterprise.token) as client:
-            result = ask(client)
+            result = ask(client, "如何理解年报中的经营风险")
             assert result["status"] == "completed"
         assert obs.provider.force_flush()
         headers = {"Authorization": "Bearer " + dotenv_values(".env.phoenix")["RW_PHOENIX_API_KEY"]}
@@ -143,7 +144,7 @@ def test_repaired_answer(web, enterprise, traces):
                               {"status": "pass"}])
     web.verifier = DefaultAnswerVerifier(ModelJudge(judge))
     with web.client(enterprise.token) as client:
-        assert ask(client)["status"] == "completed"
+        assert ask(client, "如何理解年报中的经营风险")["status"] == "completed"
     spans = traces.get_finished_spans()
     root, = [s for s in spans if s.name == "chat.task"]
     assert root.attributes["rw.first_issue"] == "judge_repair"

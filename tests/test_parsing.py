@@ -169,3 +169,22 @@ def test_clean_financial_table_preserves_raw_amount_and_metadata_provenance():
     assert result.cells[2].text == "2,881,739,853.55"
     assert result.cells[2].raw_text == "2,881,739,853. 55"
     assert clean_document(cleaned) == cleaned
+
+
+def test_real_pdf_caption_and_cells_in_one_block():
+    """真实原件回归，表前期间、单位和币种不得被混入表内数值。"""
+    from reportweave.rag.core.configuration import Slicing
+    from reportweave.rag.offline.pipeline import process_blocks
+
+    path = Path("data/reports/2023-2025/600519_2025.pdf")
+    if not path.exists():
+        pytest.skip("本地未安装原件")
+    with pymupdf.open(path) as pdf:
+        blocks = PyMuPdfParser().parse_page(pdf[60])
+    _, chunks = process_blocks(tuple(blocks), "a"*32, "b"*64, Slicing())
+    income = next(c for c in chunks if c.table and c.table.title == "合并利润表"
+                  and "168,838,102,514.79" in c.text)
+    assert income.usage == "evidence"
+    assert income.table.unit == "元" and income.table.currency == "人民币"
+    assert income.table.metadata.measure.source.pdf_page == 61
+    assert income.table.metadata.measure.source.bbox[3] < income.table.cells[0].source.bbox[1]

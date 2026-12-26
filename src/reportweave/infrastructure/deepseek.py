@@ -7,7 +7,8 @@ from pathlib import Path
 from time import monotonic
 
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage, convert_to_openai_messages
+from langchain_core.messages import AIMessage
+from reportweave.agent.context.metering import wire_messages
 from langchain_core.outputs import ChatGeneration, ChatResult
 from langchain_core.utils.function_calling import convert_to_openai_tool
 from pydantic import Field, SecretStr
@@ -65,6 +66,9 @@ class DeepSeekChat(BaseChatModel):
         timeout = min(self.timeout, control.remaining()) if control else self.timeout
         from reportweave.observability.usage import model_call
         with model_call(self.model, stage) as (node, at):
+            from reportweave.agent.runtime.spend import current
+            if meter := current.get():
+                meter.preflight(self.model, stage, messages, kwargs, self.max_tokens, at)
             return self._send(messages, stage, timeout, node, at, **kwargs)
 
     def _send(self, messages, stage, timeout, node, at, **kwargs):
@@ -89,9 +93,13 @@ class DeepSeekChat(BaseChatModel):
             record_usage(node, self.model, usage, at)
             if not isinstance(usage, dict):
                 usage = {}
+            from reportweave.agent.runtime.spend import current
+            if meter := current.get():
+                meter.charge(self.model, usage, at)
             stats.update(model=data.get("model"), input_tokens=usage.get("prompt_tokens"),
                          output_tokens=usage.get("completion_tokens"))
             choice = data["choices"][0]
+            stats.update(finish_reason=choice.get("finish_reason"), output_limit=payload["max_tokens"])
             # HTTP 成功仍可能发生输出截断，不能直接把残缺内容交给 Loop。
             if choice["finish_reason"] not in ("stop", "tool_calls"):
                 raise DeepSeekError("模型输出截断或未完成")
@@ -122,10 +130,7 @@ class DeepSeekChat(BaseChatModel):
         if stop:
             params["stop"] = stop
         # 将系统消息、用户消息和工具交互转换为接口请求格式。
-        wire = convert_to_openai_messages(messages)
-        for item in wire:
-            if item["role"] == "tool":
-                item.pop("name", None)
+        wire = wire_messages(messages)
         reply = self._request(wire, "agent", **params)
         # 接口返回的 arguments 是 JSON 字符串。解析成参数字典，并保留调用 ID 配对回执。
         calls = [dict(id=c["id"], name=c["function"]["name"], args=json.loads(c["function"]["arguments"]))

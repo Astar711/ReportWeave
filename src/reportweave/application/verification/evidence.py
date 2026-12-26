@@ -7,9 +7,9 @@ from typing import TYPE_CHECKING
 
 from pydantic import ValidationError
 
-from reportweave.agent.tools.contracts import ListReportsResult, ReportSearchHit, SearchReportInput, SearchReportResult
+from reportweave.agent.tools.contracts import ListReportsResult, ReportSearchHit, DeliverySearchInput, SearchReportResult
 from reportweave.domain.report_scope import ReportScope
-from reportweave.application.workflows.cross_period_check.rules import SCALES
+from reportweave.domain.finance.comparison import SCALES
 from reportweave.domain.answers import Answer, Fact
 from reportweave.domain.requirements import TaskRequirements
 
@@ -41,7 +41,7 @@ def collect_evidence(run: "RunResult", scope: ReportScope) -> dict[tuple[str, st
     allowed = {r.document_version_id for r in scope.reports}
     hits = {}
     for call, message in run.tool_exchanges():
-        if call["name"] != "search_report_content":
+        if call["name"] != "search_report_content" or message.status != "success":
             continue
         try:
             batch = SearchReportResult.model_validate_json(message.content)
@@ -62,10 +62,10 @@ def unavailable_ids(task: TaskRequirements, run: "RunResult", scope: ReportScope
     # empty 按事实 ID 记录零命中，found 按公司和报告年度记录任意命中。
     empty, found = set(), set()
     for call, message in run.tool_exchanges():
-        if call["name"] != "search_report_content":
+        if call["name"] != "search_report_content" or message.status != "success":
             continue
         try:
-            request = SearchReportInput.model_validate(call["args"])
+            request = DeliverySearchInput.model_validate(call["args"])
             result = SearchReportResult.model_validate_json(message.content)
         except ValidationError:
             continue
@@ -156,7 +156,7 @@ def check_evidence(answer: Answer, hits: dict, scope: ReportScope) -> list[str]:
     errors = []
     years = {r.document_version_id: r.report_year for r in scope.reports}
     # 正文引用和事实引用都要查。跨页块只能确认页码属于该块。
-    for ref in (*answer.citations, *(f.citation for f in answer.facts)):
+    for ref in (*answer.citations, *(f.citation for f in answer.facts), *(t.citation for t in answer.text_facts)):
         hit = hits.get((ref.document_version_id, ref.chunk_id))
         if (not hit or hit.usage != "evidence" or ref.document_version_id not in years or ref.quote not in hit.text
                 or ref.pdf_page not in {s.pdf_page for s in hit.sources}):
@@ -181,22 +181,37 @@ def check_evidence(answer: Answer, hits: dict, scope: ReportScope) -> list[str]:
 @obs.observed("verification.check_amounts", count=True)
 def check_amounts(answer: Answer, calculations: tuple[str, ...]) -> list[str]:
     """检查正文中显式的金额与百分数。语义归属仍需结合评审判断。"""
-    pattern = re.compile(r"([-+]?\d+(?:\.\d+)?)\s*(亿元|万元|元|%)")
+    # 原表可以千元列报，正文核验不改变跨期计算的单位契约。
+    scales = SCALES
+    pattern = re.compile(r"([-+]?\d+(?:\.\d+)?)\s*(亿元|万元|千元|元|[%％])")
 
     def normalized(value, unit):
         """将支持的金额统一换算为元，百分数保留原单位。"""
-        return (value * SCALES[unit], "元") if unit in SCALES else (value, unit)
+        return (value * scales[unit], "元") if unit in scales else (value, unit.replace("％", "%"))
 
     # 允许的数值来自结构化事实和程序重算结果。集合不记录数值属于哪家公司。
     valid = {normalized(f.value, f.unit) for f in answer.facts}
+    decline = re.compile(r"(?:下降|减少|降低|下滑|降幅)(?:了|为|约|约为)?\s*$")
+
+    def amounts(plain):
+        for match in pattern.finditer(plain):
+            n, u = match.groups()
+            value = Decimal(n)
+            if u in ("%", "％") and decline.search(plain[:match.start()]):
+                if n.startswith(("-", "+")):
+                    yield n, u, None
+                    continue
+                value = -value
+            yield n, u, normalized(value, u)
+
     for line in calculations:
-        valid.update(normalized(Decimal(n), u) for n, u in pattern.findall(line))
+        valid.update(v for _, _, v in amounts(line) if v is not None)
     # 同时扫描正文与局限说明，防止在说明中引入未经核对的金额。
     for text in (answer.text, *answer.limitations):
         # Markdown 加粗可能只包裹金额，核验时还原数值和单位的相邻关系。
         plain = text.translate(str.maketrans("", "", ",，*_`~"))
-        for n, u in pattern.findall(plain):
-            if normalized(Decimal(n), u) not in valid:
+        for n, u, value in amounts(plain):
+            if value not in valid:
                 return [f"正文中的 {n[:40]}{u} 没有匹配的已核验事实或计算结果。"
                         "请删除额外换算、约数、比较列和自行计算的金额，只保留已有事实的精确原值。"]
     return []
@@ -206,14 +221,14 @@ def check_amounts(answer: Answer, calculations: tuple[str, ...]) -> list[str]:
 def check_lineage(answer: Answer, delivery: "Delivery", task: TaskRequirements,
                   proofs: dict[tuple[str, str], str] | None = None) -> list[str]:
     """交付前复核来源、换算、结果和每个原始图表点的顺序。"""
-    from reportweave.application.workflows.cross_period_check.rules import compare, converted_base, UnconfirmedBasis
+    from reportweave.domain.finance.comparison import compare, converted_base, UnconfirmedBasis
 
     facts = {f.id: f for f in answer.facts}
     if delivery.facts != tuple(answer.facts) or len(delivery.computation_records) != len(delivery.calculations):
         return ["计算或事实记录缺失"]
     # 即使数值相同，调换事实或引用其他比较项仍是错误的血缘。
     missing = answer.unavailable | answer.pending_ids
-    expected_pairs = [(f"calc_{i}", (p.left, p.right), "growth" if p.operation == "growth" else "difference")
+    expected_pairs = [(f"calc_{i}", (p.left, p.right), "difference" if p.operation == "compare" else p.operation)
                       for i, p in enumerate(task.comparisons) if not {p.left, p.right} & missing]
     proofs = proofs or {}
     # 被标记为不可计算的项也要复查，防止绕过有效计算。

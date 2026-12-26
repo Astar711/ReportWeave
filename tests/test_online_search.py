@@ -226,3 +226,136 @@ def test_repair_explains_extra_field_without_echoing_input():
     result = review(SimpleNamespace(answer='{"text":"回复","stock_code":"private-value"}'))
     assert result.status == "repair" and "stock_code" in result.issues[0].message
     assert "private-value" not in result.issues[0].message
+
+def test_optional_llama_fusion_keeps_scope_and_fails_closed(service):
+    pytest.importorskip("llama_index.core")
+    from reportweave.rag.online.retrieval.llama_fusion import llama_rrf
+
+    candidate = replace(service, fuse=llama_rrf)
+    assert run(candidate) == run(service)
+    service.reranker.rerank.reset_mock()
+    with pytest.raises(KeyError):
+        run(replace(candidate, vectors=Mock(search=Mock(return_value=[VectorHit("foreign", 1.)]))))
+    service.reranker.rerank.assert_not_called()
+
+
+def test_workbench_config_isolation(service):
+    from reportweave.rag.core.configuration import Retrieval
+    from reportweave.rag.online.pipeline import configure
+
+    fast = configure(service, Retrieval(mode="bm25", rerank=False, expand_neighbors=False))
+    assert [c.chunk_id for c in run(fast)] == ["z"]
+    assert not service.embedder.mock_calls
+    service.reranker.rerank.assert_not_called()
+    dense = configure(replace(service, fts=Mock(search=Mock(side_effect=AssertionError))),
+                      Retrieval(mode="dense"))
+    assert run(dense)
+    assert service.mode == "hybrid" and service.reranker is not None
+
+
+def test_workbench_preview(tmp_path):
+    from hashlib import sha256
+    from types import SimpleNamespace
+    import pymupdf
+    from reportweave.rag.core.configuration import Slicing
+    from reportweave.rag.offline.pipeline import preview
+
+    path = tmp_path / "test.pdf"
+    with pymupdf.open() as pdf:
+        for label in ("First page", "Second page"):
+            pdf.new_page().insert_text((100, 200), label)
+        pdf.save(path)
+    doc = SimpleNamespace(archive_path=path, version_id="doc",
+                          sha256=sha256(path.read_bytes()).hexdigest())
+    result = preview(doc, 2, Slicing())
+    assert result["pages"] == 2 and "Second page" in str(result["samples"])
+    assert "First page" not in str(result["samples"])
+    with pytest.raises(ValueError):
+        preview(doc, 3, Slicing())
+    path.write_bytes(b"changed")
+    with pytest.raises(ValueError):
+        preview(doc, 1, Slicing())
+
+
+def test_trial_both_indexes_and_cleanup(service):
+    import os
+    import psycopg
+    from threading import Lock
+    import pymupdf
+    from reportweave.application.rag.experiment import Experiment, prepare, compare
+    from reportweave.infrastructure.database.settings import DatabaseSettings
+
+    if os.getenv("RW_TRIAL_TEST") != "1":
+        pytest.skip("需要隔离双扩展库")
+    with pymupdf.open() as pdf:
+        pdf.new_page().insert_text((100, 200), "Revenue increased")
+        data = pdf.tobytes()
+    plan = Experiment(identity=dict(stock_code="000858", report_year=2024, report_type="annual_report_full"),
+                      queries=["Revenue", "increased"], modes=["bm25", "dense", "hybrid"])
+    sample, artifact = prepare(data, plan)
+    assert sample["count"] == 1
+    service.embedder.dimension = 2
+    params = DatabaseSettings.load().url().translate_connect_args(username="user", database="dbname")
+    with psycopg.connect(**params, autocommit=True) as conn:
+        def tables():
+            return conn.execute("SELECT relname FROM pg_class WHERE relname LIKE 'rw_trial_%'").fetchall()
+
+        before = tables()
+        for index in ("exact", "hnsw"):
+            plan.index = index
+            result = compare(service, artifact, plan, conn, Lock(), lambda: None)
+            assert len(result["rows"]) == 6
+            assert all(row["hits"][0]["pages"] == [1] for row in result["rows"])
+            assert tables() == before
+        with pytest.raises(PermissionError):
+            compare(service, artifact, plan, conn, Lock(), Mock(side_effect=PermissionError))
+        assert tables() == before
+
+
+def test_legacy_snapshot_digest():
+    from reportweave.domain.pipelines import PipelineSnapshot
+    import json
+
+    current = PipelineSnapshot(name="legacy")
+    legacy = current.model_dump(mode="json")
+    for key in ("clean", "detect_tables", "parser", "docling_ocr", "strip_headers", "normalize_tables", "link_tables", "vector_index"):
+        del legacy["slicing"][key]
+    assert current.digest() == sha256(json.dumps(legacy, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    assert PipelineSnapshot(name="legacy", slicing={"clean": False}).digest() != current.digest()
+
+
+def test_activation_rejects_stale_or_partial(tmp_path, monkeypatch, service):
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+    from reportweave.interfaces import runtime
+
+    monkeypatch.setattr(runtime, "load_settings", lambda *a: SimpleNamespace(output_directory=tmp_path))
+    item = next(iter(service.reader.inputs.values()))
+    part = dict(strategy={"key": "test"}, backend={"key": "test"}, location="test", record_count=item.chunk_count)
+    def save(key, doc):
+        folder = tmp_path / key
+        folder.mkdir()
+        manifest = IndexManifest(index_version_id=key, built_at="2026-01-01T00:00:00Z",
+                                 inputs=[item.model_copy(update={"document_version_id": doc})],
+                                 lexical=part, vector=part)
+        (folder / "manifest.json").write_text(manifest.model_dump_json())
+        return manifest
+
+    save("old", "doc")
+    save("new", "doc")
+    save("partial", "foreign")
+    pointer = tmp_path / "active.txt"
+    pointer.write_text("old")
+    store = Mock()
+    store.count_records.return_value = item.chunk_count
+    view = replace(service, vectors=store, fts=store)
+    monkeypatch.setattr(runtime, "search_runtime", lambda key: nullcontext((view, runtime.read_manifest(tmp_path, key))))
+    with pytest.raises(ValueError):
+        runtime.activate_index("partial", "old", Mock())
+    assert pointer.read_text() == "old"
+    runtime.activate_index("new", "old", Mock())
+    assert pointer.read_text().strip() == "new"
+    pointer.write_text("old")
+    with pytest.raises(ValueError):
+        runtime.activate_index("old", "new", Mock())
+    assert not (tmp_path / ".activate.lock").exists()

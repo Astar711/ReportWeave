@@ -126,25 +126,29 @@ def _build_lexical(
     artifact: ChunkArtifact, tokenizer: LexicalTokenizer, store: FtsStore, batch_size: int,
 ) -> None:
     """分批写入 FTS5，保留词频和用于查询的报告字段。"""
+    from itertools import batched
+    for batch in batched(lexical_records(artifact, tokenizer), batch_size):
+        store.write_batch(batch)
+
+
+def lexical_records(artifact: ChunkArtifact, tokenizer: LexicalTokenizer):
+    """两个全文后端共用相同分词、元数据及版本范围。"""
     identity = artifact.report_identity
-    assert identity is not None  # 输入阶段已补上登记库中的报告身份。
-    for start in range(0, len(artifact.chunks), batch_size):
-        store.write_batch(
-            FtsRecord(
-                chunk.chunk_id, tokenizer.tokenize(chunk.text), identity.stock_code,
-                identity.report_year, chunk.document_version_id, chunk.usage,
-            )
-            for chunk in artifact.chunks[start : start + batch_size]
-        )
+    assert identity is not None
+    for chunk in artifact.chunks:
+        yield FtsRecord(chunk.chunk_id, tokenizer.tokenize(chunk.text), identity.stock_code,
+                        identity.report_year, chunk.document_version_id, chunk.usage)
 
 
 def _build_vectors(
-    artifact: ChunkArtifact, embedder: TextEmbedder, store: VectorStore, batch_size: int,
+    artifact: ChunkArtifact, embedder: TextEmbedder, store: VectorStore, batch_size: int, *, checkpoint=None,
 ) -> None:
     """对齐编码结果和证据块顺序，再批量写入 Qdrant。"""
     identity = artifact.report_identity
     assert identity is not None  # 输入阶段已补上登记库中的报告身份。
     for start in range(0, len(artifact.chunks), batch_size):
+        if checkpoint:
+            checkpoint()
         batch = artifact.chunks[start : start + batch_size]
         embeddings = embedder.embed([chunk.text for chunk in batch])
         store.write_batch(

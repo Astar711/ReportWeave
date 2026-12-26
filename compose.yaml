@@ -7,9 +7,25 @@ services:
       POSTGRES_DB: ${RW_DB_NAME:-reportweave}
       POSTGRES_PASSWORD: ${RW_DB_PASSWORD:?Set RW_DB_PASSWORD in .env}
     ports:
-      - "127.0.0.1:${RW_DB_PORT:-55432}:5432"
+      - "127.0.0.1:${RW_LEGACY_PORT:-55432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  searchdb:
+    image: paradedb/paradedb@sha256:7b476db787502a04e2b01889dd1ac38c2fe4137139576158f07564c8363a411e
+    environment:
+      POSTGRES_USER: ${RW_DB_USER:-reportweave}
+      POSTGRES_DB: ${RW_DB_NAME:-reportweave}
+      POSTGRES_PASSWORD: ${RW_DB_PASSWORD:?Set RW_DB_PASSWORD in .env}
+    shm_size: 512mb
+    ports:
+      - "127.0.0.1:${RW_SEARCH_PORT:-55433}:5432"
+    volumes:
+      - searchdata:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 3s
@@ -32,4 +48,5 @@ services:
     ports:
       - "127.0.0.1:6006:6006"
 volumes:
+  searchdata:
   pgdata:

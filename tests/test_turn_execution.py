@@ -10,7 +10,7 @@ from langchain_core.messages import AIMessage
 from reportweave.agent.context.budget import ContextBudget, TiktokenCounter
 from reportweave.agent.memory.session import InMemorySessionStore
 from reportweave.agent.runtime.events import InMemoryEventSink
-from reportweave.agent.runtime.guards import CancellationToken
+from reportweave.agent.runtime.guards import CancellationToken, GuardPolicy
 from reportweave.agent.runtime.state import RunContext
 from reportweave.application.conversation.turn_execution import TurnExecutor
 from reportweave.domain.chunks import Chunk
@@ -47,6 +47,13 @@ def app():
     return service, invoke, access
 
 
+@pytest.fixture
+def legacy_app(app):
+    """旧版直接返回答案的回放仍须覆盖回退协议。"""
+    app[0].policy = GuardPolicy(delivery_mode="legacy", row_delivery="auto")
+    return app
+
+
 def ask(service, question="五粮液2024年营收？", user="u", session="s", **kwargs):
     return service.execute_turn(question, caller_id=user, session_id=session, **kwargs)
 
@@ -57,11 +64,11 @@ def request(directory=False, code="000858"):
     return AIMessage(content="", tool_calls=[dict(id="tc", name=name, args=args)])
 
 
-def test_manual_review_delivery_and_history(app):
+def test_manual_review_delivery_and_history(legacy_app):
     from reportweave.application.verification.verifier import DefaultAnswerVerifier
     from reportweave.domain.answers import Answer
 
-    service, invoke, access = app
+    service, invoke, access = legacy_app
     service.company_names = {"000858": "五粮液"}
     service.verifier = DefaultAnswerVerifier()
     service.event_sink = InMemoryEventSink()
@@ -244,10 +251,10 @@ def test_chat_budget_failure_skips_model_validation_and_commit(app):
 
 
 @pytest.mark.parametrize("case", ["repeat", "reject", "cancel"])
-def test_structured_review_failures_do_not_commit(app, case):
+def test_structured_review_failures_do_not_commit(legacy_app, case):
     from reportweave.application.verification.contracts import VerificationResult
 
-    service, invoke, _ = app
+    service, invoke, _ = legacy_app
     service.verifier = Mock()
     token = CancellationToken()
 
@@ -266,11 +273,11 @@ def test_structured_review_failures_do_not_commit(app, case):
         assert invoke.call_args.args[0][-1].name == "verification_feedback"
 
 
-def test_verified_delivery_chart_and_audit_from_tool_batch(app):
+def test_verified_delivery_chart_and_audit_from_tool_batch(legacy_app):
     import json
     from reportweave.application.verification.verifier import DefaultAnswerVerifier
 
-    service, invoke, _ = app
+    service, invoke, _ = legacy_app
     service.verifier = DefaultAnswerVerifier()
     service.company_names = {"000858": "五粮液", "600519": "贵州茅台"}
     service.event_sink = InMemoryEventSink()
@@ -318,4 +325,18 @@ def test_request_identity_mismatch(app):
     service, invoke, _ = app
     with pytest.raises(ValueError, match="身份"):
         ask(service, request_access=lambda _: service.resolve_access("other"))
+    invoke.assert_not_called()
+
+
+
+def test_extraction_budget_stop_is_a_turn_result(app):
+    from reportweave.agent.runtime.guards import GuardPolicy, RunStopped
+    from reportweave.agent.runtime.spend import current
+    service, invoke, _ = app
+    service.policy = GuardPolicy(mode="adaptive")
+    service.verifier = Mock()
+    service.extractor = Mock(side_effect=RunStopped("budget_exhausted", "费用额度耗尽"))
+    result = ask(service)
+    assert result.state.status == "budget_exhausted" and not result.answer
+    assert current.get() is None
     invoke.assert_not_called()

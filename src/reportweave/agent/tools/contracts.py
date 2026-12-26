@@ -59,6 +59,16 @@ class SearchReportInput(BaseModel):
     limit: int = Field(default=5, strict=True, ge=1, le=20, description="最多返回的内容块数")
 
 
+class DeliverySearchInput(SearchReportInput):
+    """本批次的交付意图只在运行时使用，不影响检索条件。"""
+
+    delivery_policy: Literal["explore", "if_complete"] = Field(
+        default="explore",
+        description="默认 explore，先看结果。确认任务覆盖原问且无需进一步判断时，"
+                    "可选 if_complete 授权证据齐全且核验通过后直接交付。仅本批全为搜索且全部授权时生效。",
+    )
+
+
 class ReportSearchHit(BaseModel):
     """一个命中的年报内容块及其原文出处。"""
 

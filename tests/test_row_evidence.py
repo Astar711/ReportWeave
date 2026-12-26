@@ -114,9 +114,9 @@ def test_comparative_disclosure(sample, prior_value, company, expected):
         assert not delivery.computation_records and "999%" not in delivery.text
         assert "限制：" in delivery.text and len(delivery.table) == 2
 
-@pytest.mark.parametrize("fault", ["scope", "unit", "position", "missing", "year", None])
+@pytest.mark.parametrize("fault", ["scope", "unit", "position", "parent_position", "missing", "year", "duplicate", None])
 def test_combined_income_columns(sample, fault):
-    """四列报表只提取合并金额，错位、缺列和单位不明一律拒绝。"""
+    """并列利润表的两个口径独立取证，错位、缺列和单位不明一律拒绝。"""
     from reportweave.rag.offline.chunking.rows import income_rows
 
     parent, _ = sample
@@ -139,9 +139,13 @@ def test_combined_income_columns(sample, fault):
     if fault == "missing":
         values.pop(0)
     columns = [100, 160, 220, 280]
+    if fault == "duplicate":
+        columns[2] = columns[1]
     amounts = [word(x, pos) for x, pos in zip(values, columns)]
     if fault == "position":
         amounts[0] = word(values[0], 70)
+    if fault == "parent_position":
+        amounts[2] = word(values[2], 160)
     lines = [
         ("2024年度合并及公司利润表", set(), box, []),
         (f"(除特别注明外，金额单位为{unit})", set(), box, []),
@@ -153,7 +157,30 @@ def test_combined_income_columns(sample, fault):
     if fault:
         assert not rows
         return
-    row, = rows
+    row, company = rows
     assert row.row_evidence.amounts == ("1,234,000.00", "1,023,000.00")
     assert "合并2024年度：1,234" in row.text and "8,000" not in row.text
     assert row.sources[0].bbox == box
+    assert company.row_evidence.scope == "母公司" and company.row_evidence.years == (2024,2023)
+    assert company.row_evidence.amounts == ("8,000,000.00", "7,500,000.00")
+    assert "公司2024年度：8,000" in company.text and "1,234" not in company.text
+    assert [cell.column_index for cell in company.table.cells] == [0,3,4]
+    assert row.chunk_id != company.chunk_id and row.sources == company.sources
+    assert "母公司" in company.table.title
+    from reportweave.application.verification.registry import FactRegistry
+    from reportweave.domain.requirements import TaskRequirements
+
+    scope = ReportScope("idx", (ScopedReport("000858", 2024, "doc"),))
+    registry = FactRegistry(scope, {("doc", r.chunk_id): _to_hit(r) for r in rows})
+    task = TaskRequirements(original_question="母公司营业收入", facts=[
+        dict(id="f1",stock_code="000858",year=2023,report_year=2024,metric="营业收入",
+             source="母公司营业收入",basis="母公司")])
+    assert registry.resolve(task)["f1"].value == 7500000
+    assert registry.selected(task, {"f1": company.chunk_id})[0]["basis"] == "母公司"
+    with pytest.raises(ValueError):
+        registry.selected(task, {"f1": row.chunk_id})
+    bare = task.model_copy(update={"original_question":"营业收入", "facts": (
+        task.facts[0].model_copy(update={"basis": None}),)})
+    assert registry.resolve(bare)["f1"].basis == "合并"
+    with pytest.raises(ValueError):
+        registry.selected(bare, {"f1": company.chunk_id})

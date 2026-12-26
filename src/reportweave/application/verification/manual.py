@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, Literal
 
 from pydantic import ValidationError
 
-from reportweave.agent.tools.contracts import ReportSearchHit, SearchReportInput, SearchReportResult
+from reportweave.agent.tools.contracts import ReportSearchHit, DeliverySearchInput, SearchReportResult
 from reportweave.domain.report_scope import ReportScope
 from reportweave.domain.answers import Answer
 from reportweave.domain.requirements import Contract, FactRequirement, TaskRequirements
@@ -34,7 +34,7 @@ def resolve_materials(task: TaskRequirements, answer: Answer, run: "RunResult",
         if call["name"] != "search_report_content":
             continue
         try:
-            params = SearchReportInput.model_validate(call["args"])
+            params = DeliverySearchInput.model_validate(call["args"])
             batch = SearchReportResult.model_validate_json(message.content)
         except ValidationError:
             continue

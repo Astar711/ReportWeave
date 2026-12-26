@@ -142,7 +142,7 @@ def _link_continuations(blocks: list[ParsedBlock]) -> list[ParsedBlock]:
     return blocks
 
 
-def clean_document(document: ParsedDocument) -> ParsedDocument:
+def clean_document(document: ParsedDocument, *, strip_headers=True, normalize_tables=True, link_tables=True) -> ParsedDocument:
     """返回清洗副本，保留表格、附注和原文位置。"""
     paragraphs = [
         block for block in document.blocks
@@ -160,14 +160,14 @@ def clean_document(document: ParsedDocument) -> ParsedDocument:
     blocks: list[ParsedBlock] = []
     for block in document.blocks:
         if isinstance(block, TableBlock):
-            blocks.append(_clean_table(block, blocks))
+            blocks.append(_clean_table(block, blocks) if normalize_tables else block)
             continue
         if not isinstance(block, TextBlock) or block.kind == "footnote":
             blocks.append(block)
             continue
-        if block.kind == "paragraph" and (block.source.pdf_page, block.source.bbox, block.text) in headers:
+        if strip_headers and block.kind == "paragraph" and (block.source.pdf_page, block.source.bbox, block.text) in headers:
             continue
         text = block.text.strip()
         if text:
             blocks.append(block.model_copy(update={"text": text}))
-    return document.model_copy(update={"blocks": calibrate_table_metadata(_link_continuations(blocks))})
+    return document.model_copy(update={"blocks": calibrate_table_metadata(_link_continuations(blocks) if link_tables else blocks)})

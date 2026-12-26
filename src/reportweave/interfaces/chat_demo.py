@@ -9,7 +9,7 @@ from langchain_core.runnables import RunnableLambda
 
 from reportweave.agent.context.budget import ContextBudget, TiktokenCounter
 from reportweave.agent.memory.session import InMemorySessionStore, SessionTurn
-from reportweave.agent.runtime.guards import CancellationToken
+from reportweave.agent.runtime.guards import CancellationToken, GuardPolicy
 from reportweave.agent.runtime.state import RunContext
 from reportweave.application.conversation.turn_execution import TurnExecutor
 from reportweave.domain.chunks import Chunk
@@ -94,12 +94,13 @@ def run_demo(store: RunStore, scenario: str = "normal", *, live_model=None,
     if scenario == "cancel":
         token.cancel()
 
-    options = {}
+    # 两期演示和离线回放使用旧版 JSON 答案协议，独立于正式问答配置。
+    options = {"policy": GuardPolicy(mode="fixed", delivery_mode="legacy", row_delivery="auto",
+                                     attempt_timeout=45 if live_model is not None else 30)}
     diagnostics = []
     if live_model is not None:
         from reportweave.application.verification.llm import make_extractor, make_judge
         from reportweave.application.verification.verifier import DefaultAnswerVerifier
-        from reportweave.agent.runtime.guards import GuardPolicy
 
         options["extractor"] = make_extractor(live_model.json_call, {"000858": "五粮液"}) if extract else None
         class DemoVerifier(DefaultAnswerVerifier):
@@ -111,7 +112,6 @@ def run_demo(store: RunStore, scenario: str = "normal", *, live_model=None,
                 return decision
 
         options["verifier"] = DemoVerifier(make_judge(live_model.json_call) if judge else None)
-        options["policy"] = GuardPolicy(attempt_timeout=45)
     service = TurnExecutor(store=InMemorySessionStore(), documents=DemoDocuments(), resolve_access=access,
                           model=live_model or DemoModel(responses=[]), **options, search_service=_search, event_sink=store,
                           company_names={"000858": "五粮液"}, counter=TiktokenCounter(),

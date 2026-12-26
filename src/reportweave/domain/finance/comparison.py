@@ -4,7 +4,9 @@ from decimal import Decimal, localcontext
 
 from reportweave.domain.answers import Fact
 
-SCALES = {"元": 1, "万元": 10000, "亿元": 100000000}
+from reportweave.domain.finance.formulas import RATIOS, ratio
+
+SCALES = {"千元": 1000, "元": 1, "万元": 10000, "亿元": 100000000}
 
 
 def converted_base(left: Fact, right: Fact) -> Decimal:
@@ -24,6 +26,8 @@ class UnconfirmedBasis(ValueError):
 
 def compare(left: Fact, right: Fact, operation: str, *, verified_columns: bool = False) -> tuple[Decimal, str]:
     """先校验口径，再以十进制执行差额或增长率计算。"""
+    if operation in RATIOS:
+        return ratio(left, right, operation, converted_base(left, right))
     if left.metric != right.metric:
         raise ValueError("指标不一致")
     if left.year != right.year or (left.restated != right.restated):

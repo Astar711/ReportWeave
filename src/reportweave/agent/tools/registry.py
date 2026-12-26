@@ -5,7 +5,7 @@ from collections.abc import Mapping
 from langchain_core.tools import StructuredTool
 from pydantic import ValidationError
 
-from reportweave.agent.tools.contracts import ListReportsInput, SearchReportInput, ToolError
+from reportweave.agent.tools.contracts import DeliverySearchInput, ListReportsInput, SearchReportInput, ToolError
 from reportweave.agent.tools.report_tools import SearchService, list_reports, search_report_content
 from reportweave.domain.report_scope import ReportScope
 
@@ -32,10 +32,12 @@ def _build_list_reports_tool(
     )
 
 
-def _build_search_report_tool(scope: ReportScope, search_service: SearchService) -> StructuredTool:
-    # 闭包保留本次运行的依赖，模型只能填写 SearchReportInput 中的字段。
+def _build_search_report_tool(scope: ReportScope, search_service: SearchService, agent_delivery: bool) -> StructuredTool:
+    schema = DeliverySearchInput if agent_delivery else SearchReportInput
+
+    # 模型只填写当前模式的 Schema。交付意图不会转发给检索后端。
     def run(**kwargs: object) -> str:
-        params = SearchReportInput.model_validate(kwargs)
+        params = schema.model_validate(kwargs)
         return search_report_content(params, scope, search_service).model_dump_json()
 
     return StructuredTool.from_function(
@@ -45,7 +47,7 @@ def _build_search_report_tool(scope: ReportScope, search_service: SearchService)
             "按证券代码和报告年度在一份年报中搜索正文或表格，返回相关内容和出处。"
             "report_year 指年报标题年度。reference_only 仅供定位，不能直接用作结论依据。"
         ),
-        args_schema=SearchReportInput,
+        args_schema=schema,
         handle_validation_error=_invalid_input,
     )
 
@@ -55,9 +57,10 @@ def build_report_tools(
     search_service: SearchService,
     *,
     company_names: Mapping[str, str] | None = None,
+    agent_delivery: bool = False,
 ) -> list[StructuredTool]:
     """绑定服务端依赖并返回两个只读工具。注册时不执行检索。"""
     return [
         _build_list_reports_tool(scope, company_names),
-        _build_search_report_tool(scope, search_service),
+        _build_search_report_tool(scope, search_service, agent_delivery),
     ]

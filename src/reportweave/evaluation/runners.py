@@ -49,8 +49,8 @@ def run_search(case, search, versions, k, facts):
     return dict(searches=searches)
 
 
-def measure_judge(judge, model):
-    """仅在离线会话中按调用前后差值归集语义评审费用。"""
+def measure_judge(judge, model, stage="judge"):
+    """仅在离线会话中按调用前后差值归集生成与评审费用。"""
 
     def measured(*args, **kwargs):
         """供应商缺少计费信息时保留未知。"""
@@ -63,7 +63,7 @@ def measure_judge(judge, model):
             if (
                 state
                 and len(model.calls) == start + 1
-                and model.calls[-1].get("stage") == "judge"
+                and model.calls[-1].get("stage") == stage
                 and state.totals.get("priced_calls", 0) - before.get("priced_calls", 0) == 1
             ):
                 for field in ("cost_low_usd", "cost_high_usd"):
@@ -72,7 +72,8 @@ def measure_judge(judge, model):
     return measured
 
 
-def run_agent(case, search, versions, documents, access, model, *, names=None):
+def run_agent(case, search, versions, documents, access, model, *, names=None, fast_path=True,
+              questions=None, prepare_chat=None):
     """一题一会话，多轮共享历史。撤权题在追问前移除整家公司，防止从比较列合法取值。"""
     turns = []
     allowed = set(versions.values())
@@ -91,8 +92,13 @@ def run_agent(case, search, versions, documents, access, model, *, names=None):
     registry = names if names is not None else company_names()
     active = {doc[:6]: registry[doc[:6]] for doc in versions if doc[:6] in registry}
     chat = build_chat(
-        documents, capture(search, searches, 20), resolve, model, sink, InMemorySessionStore(), names=active
+        documents, capture(search, searches, 20), resolve, model, sink, InMemorySessionStore(max_turns=100), names=active
     )
+    chat.fast_path = fast_path
+    if prepare_chat is not None:
+        prepare_chat(chat, case.id)
+    if getattr(chat.verifier, "compose", None):
+        chat.verifier.compose = measure_judge(chat.verifier.compose, model, "compose")
     if chat.verifier.judge:
         chat.verifier.judge = measure_judge(chat.verifier.judge, model)
     actions = []
@@ -111,7 +117,7 @@ def run_agent(case, search, versions, documents, access, model, *, names=None):
             )
 
     chat.middleware = (*chat.middleware, inspect_actions)
-    for q in filter(None, (case.previous, case.question)):
+    for q in (questions if questions is not None else filter(None, (case.previous, case.question))):
         if case.denied and q == case.question:
             allowed.difference_update(v for d, v in versions.items() if d.startswith(case.denied[:6]))
         searches.clear()
@@ -144,6 +150,7 @@ def run_agent(case, search, versions, documents, access, model, *, names=None):
                 allowed=sorted(allowed),
                 actions=list(actions),
                 decisions=decisions,
+                diagnostics=result.diagnostics,
                 searches=list(searches),
                 tools=events,
                 trace_id=state.trace_id,

@@ -6,9 +6,6 @@ import tomllib
 from contextlib import closing
 from dataclasses import asdict, dataclass
 from enum import Enum
-from functools import partial
-from hashlib import file_digest
-from importlib.metadata import version
 from pathlib import Path
 from typing import Annotated
 
@@ -17,17 +14,12 @@ from reportweave.infrastructure.vector_store import open_qdrant
 from qdrant_client.http.exceptions import ApiException
 
 from reportweave.interfaces.accounts import app as accounts_app
-from reportweave.domain.indexes import IndexManifest, IndexStrategy
+from reportweave.domain.indexes import IndexManifest
 from reportweave.evaluation.indexing.audit import audit_index
 from reportweave.infrastructure.document_store import DocumentStore
 from reportweave.infrastructure.settings import ChunkSettings, IndexSettings, ParseSettings, load_settings
-from reportweave.rag.offline.chunking.chunker import ChunkingConfig
+from reportweave.rag.core.registry import chunking_config
 from reportweave.rag.offline.chunking.chunk_builder import chunk_file
-from reportweave.rag.offline.chunking.table import split_by_rows, split_by_token_budget, split_whole_table
-from reportweave.rag.offline.chunking.text import split_by_section, split_fixed_size
-from reportweave.rag.offline.chunking.token_count import TOKEN_ENCODING
-from reportweave.rag.offline.indexing.embedding import BgeM3Embedder
-from reportweave.rag.offline.indexing.lexical import JiebaTokenizer
 from reportweave.rag.offline.indexing.index_builder import build_indexes
 from reportweave.rag.offline.ingest.report_import import IngestSummary, ingest_reports
 from reportweave.rag.offline.parsing.adapters import DoclingParser, MinerUParser
@@ -163,32 +155,10 @@ def chunk(
     except (OSError, ValueError) as error:
         typer.echo(f"切分配置无效：{error}", err=True)
         raise typer.Exit(code=1) from error
-    text_strategy, table_strategy = TextStrategyName(settings.text_strategy), TableStrategyName(settings.table_strategy)
-    max_chars, overlap = settings.max_chars, settings.overlap
-    include_section_path, rows_per_chunk = settings.include_section_path, settings.rows_per_chunk
-    data_token_budget = settings.data_token_budget
-    if overlap >= max_chars:
-        raise typer.BadParameter("重叠必须小于正文字符上限", param_hint="--overlap")
-    if include_section_path and text_strategy != TextStrategyName.SECTION:
-        raise typer.BadParameter("仅适用于 section 策略", param_hint="--include-section-path")
-
-    text_strategies = {
-        TextStrategyName.FIXED: (partial(split_fixed_size, max_chars=max_chars, overlap=overlap),
-                                 f"fixed:{max_chars}:overlap={overlap}"),
-        TextStrategyName.SECTION: (
-            partial(split_by_section, max_chars=max_chars, overlap=overlap, include_section_path=include_section_path),
-            f"section:{max_chars}:overlap={overlap}:path={int(include_section_path)}",
-        ),
-    }
-    table_strategies = {
-        TableStrategyName.ROWS: (partial(split_by_rows, rows_per_chunk=rows_per_chunk), f"rows:{rows_per_chunk}"),
-        TableStrategyName.WHOLE: (split_whole_table, "whole"),
-        TableStrategyName.TOKENS: (partial(split_by_token_budget, data_token_budget=data_token_budget),
-                                   f"tokens:{TOKEN_ENCODING}:{data_token_budget}"),
-    }
-    split_text, text_key = text_strategies[text_strategy]
-    split_table, table_key = table_strategies[table_strategy]
-    config = ChunkingConfig(split_text, split_table, text_key, table_key)
+    try:
+        config = chunking_config(settings)
+    except ValueError as error:
+        raise typer.BadParameter(str(error)) from error
     target = output if output is not None else Path("artifacts/chunks") / input_path.name
     try:
         store = None
@@ -214,6 +184,7 @@ def index(
         list[Path] | None,
         typer.Argument(exists=True, dir_okay=False, readable=True, help="指定切分 JSON，省略时读取配置目录"),
     ] = None,
+    postgres: Annotated[bool, typer.Option("--postgres", help="使用 pg_search 和 pgvector 构建独立新版本")] = False,
     config_path: Annotated[Path | None, typer.Option("--config", help="索引配置 TOML")] = None,
     archive_config: Annotated[Path, typer.Option("--archive-config", help="归档配置 TOML")] = Path(
         "configs/ingest.toml"
@@ -237,39 +208,24 @@ def index(
         if not archive.database_path.is_file():
             raise FileNotFoundError(f"入库数据库不存在：{archive.database_path}")
         document_store = DocumentStore(archive.database_path, archive.archive_directory)
-        lexical_strategy = IndexStrategy(key="jieba", parameters={
-            "version": version("jieba"), "mode": "search",
-        })
-        if settings.user_dictionary is not None:
-            with settings.user_dictionary.open("rb") as dictionary:
-                lexical_strategy.parameters["user_dictionary_sha256"] = file_digest(dictionary, "sha256").hexdigest()
-            lexical_strategy.parameters["user_dictionary"] = str(settings.user_dictionary.resolve())
-        tokenizer = JiebaTokenizer(settings.user_dictionary)
+        from reportweave.rag.offline.indexing.resources import index_resources
+        typer.echo(f"准备构建 {len(paths)} 个切分产物的索引，编码设备 {settings.device}")
         qdrant_url = str(settings.qdrant_url)
-        with closing(open_qdrant(url=qdrant_url)) as client:
-            client.info()
-            typer.echo(f"准备构建 {len(paths)} 个切分产物的索引，编码设备 {settings.device}")
-            embedder = BgeM3Embedder(
-                settings.model_directory, device=settings.device,
-                batch_size=settings.embedding_batch_size, max_length=settings.max_length,
-            )
-            result = build_indexes(
-                paths, document_store=document_store, tokenizer=tokenizer, embedder=embedder,
-                qdrant_client=client, qdrant_url=qdrant_url, output_directory=settings.output_directory,
-                lexical_strategy=lexical_strategy,
-                embedding_strategy=IndexStrategy(key="bge-m3", parameters={
-                    "model_directory": str(settings.model_directory.resolve()),
-                    "transformers_version": version("transformers"),
-                    "dimension": embedder.dimension,
-                    "max_length": embedder.max_length,
-                    "pooling": "cls",
-                    "normalization": "l2",
-                    "device": str(embedder.device),
-                    "dtype": "float16" if embedder.device.type == "cuda" else "float32",
-                    "batch_size": embedder.batch_size,
-                }),
-                write_batch_size=settings.write_batch_size,
-            )
+        common = index_resources(settings, document_store)
+        if postgres:
+            import psycopg
+            from reportweave.infrastructure.database.settings import DatabaseSettings
+            from reportweave.rag.offline.indexing.postgres import build_postgres
+            params = DatabaseSettings.load().url().translate_connect_args(username="user",database="dbname")
+            try:
+                with psycopg.connect(**params,autocommit=True) as conn:
+                    result = build_postgres(paths,connection=conn,**common)
+            except psycopg.Error as error:
+                raise RuntimeError(f"PostgreSQL 构建失败，检查扩展与权限 ({error.sqlstate})") from error
+        else:
+            with closing(open_qdrant(url=qdrant_url)) as client:
+                client.info()
+                result = build_indexes(paths,qdrant_client=client,qdrant_url=qdrant_url,**common)
     except (OSError, ValueError, LookupError, RuntimeError, ImportError, sqlite3.Error, ApiException) as error:
         typer.echo(f"索引构建失败：{error}", err=True)
         raise typer.Exit(code=1) from error
@@ -445,6 +401,68 @@ def _online_session(index: str | None, *, rerank: bool = True):
     config = _load_config(Path("configs/ingest.toml"))
     documents = DocumentStore(config.database_path, config.archive_directory, read_only=True)
     return documents, local_search(documents, index, use_reranker=rerank)
+
+
+@app.command("index-worker")
+def index_worker(once: bool = typer.Option(False, "--once")):
+    """消费持久化重建队列。单次运行适合调度器，常驻进程会复用模型。"""
+    import time
+    from reportweave.application.rag.worker import Worker
+    from reportweave.infrastructure.database.connection import Database
+    from reportweave.infrastructure.database.settings import DatabaseSettings
+    from reportweave.interfaces.runtime import read_manifest
+
+    config = _load_config(Path("configs/ingest.toml"))
+    store = DocumentStore(config.database_path, config.archive_directory, read_only=True)
+    with closing(Database(DatabaseSettings.load())) as db:
+        worker = Worker(db, load_settings(None, "index", IndexSettings, {}), store, read_manifest)
+        while True:
+            try:
+                result = worker.once()
+                if result:
+                    typer.echo(f"候选版本已就绪 {result}")
+            except Exception as error:
+                typer.echo(f"构建失败 {type(error).__name__}", err=True)
+                if once:
+                    raise typer.Exit(1) from error
+                result = None
+            if once:
+                return
+            if not result:
+                time.sleep(5)
+
+
+@app.command("index-retire")
+def index_retire(target: str, expected: Annotated[str, typer.Option("--expected")],
+                 apply: bool = typer.Option(False, "--apply")):
+    """预检单个托管版本。显式指定 --apply 才回收双路索引与独立切片。"""
+    from uuid import UUID
+    from reportweave.application.rag.retirement import retire
+    from reportweave.infrastructure.database.connection import Database
+    from reportweave.infrastructure.database.settings import DatabaseSettings
+
+    with closing(Database(DatabaseSettings.load())) as db:
+        try:
+            count = retire(db, load_settings(None, "index", IndexSettings, {}), UUID(target), expected, apply=apply)
+        except (OSError, ValueError) as error:
+            typer.echo(f"无法回收：{error}", err=True)
+            raise typer.Exit(1) from error
+    typer.echo(f"{'已回收' if apply else '仅预检'} {target}，独立切片文件 {count} 份")
+
+
+@app.command("index-activate")
+def index_activate(target: str, expected: Annotated[str, typer.Option("--expected")]):
+    """核验新索引的文档覆盖，原子切换下一次服务启动使用的版本。"""
+    from reportweave.interfaces.runtime import activate_index
+
+    config = _load_config(Path("configs/ingest.toml"))
+    store = DocumentStore(config.database_path, config.archive_directory, read_only=True)
+    try:
+        activate_index(target, expected, store)
+    except (OSError, RuntimeError, LookupError, ValueError) as exc:
+        typer.echo(f"切换失败：{exc}", err=True)
+        raise typer.Exit(1) from exc
+    typer.echo(f"启动指针已更新 {expected} → {target}，请重启服务生效。")
 
 
 @app.command("search")

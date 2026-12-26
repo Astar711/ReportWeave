@@ -35,7 +35,9 @@ def chart_with_sources(answer: Answer, records: tuple[Calculation, ...]):
     sources = [tuple(PointSource(kind="fact", id=k) for k in ids)]
     labels = dict(zip(ids, chart["xAxis"]["data"], strict=True))
     # 仅展示两个操作数都在当前图中的比较，不混入其他企业或指标的计算。
-    for operation, title in (("growth", "增长率"), ("difference", "差额")):
+    from reportweave.domain.finance.formulas import RATIOS
+    for operation, title in (("growth", "增长率"), ("difference", "差额"),
+                             *((key, spec[0]) for key, spec in RATIOS.items())):
         rows = [r for r in records if r.operation == operation and set(r.operand_fact_ids) <= labels.keys()]
         if not rows:
             continue

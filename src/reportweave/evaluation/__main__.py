@@ -39,6 +39,7 @@ def main():
             if action == "search":
                 p.add_argument("--k", type=int, default=5)
             else:
+                p.add_argument("--no-fast-path", action="store_true")
                 p.add_argument("--budget", type=int, required=True, help="整个实验允许的 DeepSeek 请求数")
     args = parser.parse_args()
     if args.action == "verify":
@@ -103,6 +104,7 @@ def main():
             budget=getattr(args, "budget", 0),
             rerank=not args.no_rerank,
             resume=args.resume,
+            fast_path=not getattr(args, "no_fast_path", False),
             dataset=args.dataset,
         )
     print(json.dumps({k: v for k, v in metrics.items() if k != "groups"}, ensure_ascii=False, indent=2))

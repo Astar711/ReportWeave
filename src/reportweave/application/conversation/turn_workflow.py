@@ -6,6 +6,7 @@ from uuid import UUID
 from reportweave.infrastructure.database.repositories.conversations import ConversationRepository
 from reportweave.infrastructure.database.repositories.job_queue import JobQueueRepository
 from reportweave.infrastructure.database.session_store import PostgresSessionStore
+from reportweave.infrastructure.database.repositories.pipelines import for_turn
 from .turn_persistence import authorized_commit, public_delivery
 
 
@@ -32,8 +33,19 @@ class TurnWorkflow:
             user = self.history.require_chat_user(s, token)
             ConversationRepository(s).owned(user, key)
 
+            # 每轮只读取一次，避免补查时切换方案。资料读取权限仍按原流程逐次复核。
+            profiles = for_turn(s, user, self.history.manifest().index_version_id)
+
         commit = authorized_commit(self.history, token, user, key, job)
         service = self.chat_factory(PostgresSessionStore(self.history.db, commit))
+        if profiles:
+            search = service.search_service
+
+            def scoped_search(**kwargs):
+                version = kwargs["document_version_id"]
+                return search(profile=profiles.get(version), **kwargs)
+
+            service.search_service = scoped_search
         if job:
             service.event_sink = job
         result = self.history.access.execute_authorized_turn(service, token, question, str(key), self.history.manifest,

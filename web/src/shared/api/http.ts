@@ -14,7 +14,7 @@ export async function request(path: string, init: RequestInit = {}) {
   const headers = new Headers(init.headers)
   if (init.method && !['GET','HEAD','OPTIONS'].includes(init.method.toUpperCase())) {
     headers.set('X-Requested-With', 'ReportWeave')
-    if (init.body) headers.set('Content-Type', 'application/json')
+    if (init.body && !(init.body instanceof FormData)) headers.set('Content-Type', 'application/json')
   }
   const res = await fetch('/api/v1' + path, { ...init, credentials: 'same-origin', headers })
   if (generation !== epoch) throw new DOMException('身份已切换', 'AbortError')
@@ -22,7 +22,7 @@ export async function request(path: string, init: RequestInit = {}) {
     const body = await res.json().catch(() => ({}))
     if (generation !== epoch) throw new DOMException('身份已切换', 'AbortError')
     // 管理写入被拒时同步检查当前角色，不能根据单个 403 推断整组权限失效。
-    if ([401,403].includes(res.status) && (path.startsWith('/admin/') || path.startsWith('/knowledge-bases'))) {
+    if ([401,403].includes(res.status) && (path.startsWith('/admin/') || path.startsWith('/rag/') || path.startsWith('/knowledge-bases'))) {
       window.dispatchEvent(new Event('management-denied'))
     }
     throw new ApiError(res.status, body.detail || '请求失败')

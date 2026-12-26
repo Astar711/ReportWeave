@@ -8,6 +8,8 @@ from typing import Protocol, Self
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 from reportweave.agent.runtime.state import NonEmptyText
+from .lifecycle import Change, SessionState
+from reportweave.domain.answers import Fact
 
 
 class EvidenceRef(BaseModel):
@@ -17,6 +19,37 @@ class EvidenceRef(BaseModel):
 
     document_version_id: NonEmptyText
     chunk_id: NonEmptyText
+
+
+class FocusItem(BaseModel):
+    """同一条交付事实的定位维度，按交付顺序保存，不复制历史金额。"""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    code: str
+    year: int
+    metric: str
+    basis: str | None = None
+    unit: str | None = None
+    report_year: int | None = None
+
+
+class TurnMemory(BaseModel):
+    """当前轮次的焦点与编辑记录。可选摘要只供导航。"""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    number: int = Field(ge=1)
+    focus: str = ""
+    targets: tuple[FocusItem, ...] = Field(default=(), max_length=8)
+    # 派生提示随本轮原文一起存取、撤销和鉴权，不独立成为证据。
+    summary: str = Field(default="", max_length=240)
+    single_fact: tuple[str, int, str, str | None] | None = None
+    quote: str = Field(default="", max_length=80)
+    removed: str | None = None
+    retire: bool = False
+    event: Change | None = None
+    state: SessionState | None = None
+    exposed: tuple[str, ...] = ()
+    declared: tuple[str, ...] = ()
 
 
 class SessionTurn(BaseModel):
@@ -30,6 +63,8 @@ class SessionTurn(BaseModel):
     index_version_id: NonEmptyText
     # 显式空集合表示确认未依赖年报，不能把来源未知当作空集合。
     document_version_ids: frozenset[NonEmptyText]
+    memory: TurnMemory | None = None
+    memory_vector: str | None = Field(default=None, repr=False)
     evidence_refs: tuple[EvidenceRef, ...] = ()
     created_at: AwareDatetime = Field(default_factory=lambda: datetime.now(UTC))
 
@@ -38,6 +73,13 @@ class SessionTurn(BaseModel):
         if any(ref.document_version_id not in self.document_version_ids for ref in self.evidence_refs):
             raise ValueError("证据所属年报未列入授权来源")
         return self
+
+
+def bounded_history(history):
+    """在应用已筛选的视图里，核心最多两轮，普通上下文最多四轮。"""
+    core = [t.run_id for t in history if t.memory and t.memory.quote][-2:]
+    recent = [t.run_id for t in history if t.run_id not in core][-4:]
+    return tuple(t for t in history if t.run_id in core or t.run_id in recent)
 
 
 class SessionStore(Protocol):
@@ -65,7 +107,7 @@ class InMemorySessionStore:
             raise ValueError("会话数和每个会话的轮数上限必须是正整数")
         self._max_sessions = max_sessions
         self._max_turns = max_turns
-        self._sessions: OrderedDict[tuple[str, str], OrderedDict[str, SessionTurn]] = OrderedDict()
+        self._sessions: OrderedDict[tuple[str, str], OrderedDict[str, tuple[SessionTurn, tuple[Fact, ...]]]] = OrderedDict()
         self._lock = Lock()
 
     def load(self, caller_id: str, session_id: str) -> tuple[SessionTurn, ...]:
@@ -75,9 +117,22 @@ class InMemorySessionStore:
             if turns is None:
                 return ()
             self._sessions.move_to_end(key)
-            return tuple(turns.values())
+            return tuple(t for t, _ in turns.values())
+
+    def comparison_facts(self, caller_id, session_id, scope, ids):
+        """CLI 随轮次原子保存核验事实，按同一会话、索引及当前文档范围回读。"""
+        visible = {r.document_version_id for r in scope.reports}
+        with self._lock:
+            turns = self._sessions.get(_key(caller_id, session_id), {})
+            return {rid: facts for rid, (t, facts) in turns.items() if rid in ids
+                    and t.index_version_id == scope.index_version_id and t.document_version_ids <= visible}
 
     def append(self, caller_id: str, session_id: str, turn: SessionTurn) -> None:
+        self.append_delivery(caller_id, session_id, turn, None)
+
+    def append_delivery(self, caller_id, session_id, turn, delivery):
+        """淘汰或清除时一并移除事实，待复核交付不参与比较。"""
+        facts = () if getattr(delivery, "pending_review", ()) else tuple(getattr(delivery, "facts", ()))
         key = _key(caller_id, session_id)
         if not isinstance(turn, SessionTurn):
             raise TypeError("只允许写入 SessionTurn")
@@ -86,10 +141,10 @@ class InMemorySessionStore:
             previous = turns.get(turn.run_id)
             if previous is not None:
                 # 同一结果重建时创建时间可能不同，保留首次提交的时间和位置。
-                if previous != turn.model_copy(update={"created_at": previous.created_at}):
+                if previous != (turn.model_copy(update={"created_at": previous[0].created_at}), facts):
                     raise ValueError("同一 run_id 的问答或来源冲突")
                 return
-            turns[turn.run_id] = turn
+            turns[turn.run_id] = (turn, facts)
             if len(turns) > self._max_turns:
                 turns.popitem(last=False)
             self._sessions.move_to_end(key)

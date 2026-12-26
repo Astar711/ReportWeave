@@ -1,0 +1,3 @@
+# 保持跨平台启动脚本和项目说明的行尾一致
+*.ps1 text eol=crlf
+README.md text eol=lf

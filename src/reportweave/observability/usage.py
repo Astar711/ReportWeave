@@ -56,7 +56,7 @@ def record_usage(node, model, usage, at):
 @contextmanager
 def model_call(model, stage):
     """一次物理请求对应唯一 LLM Span，异常或缺失用量时记录覆盖率。"""
-    label = stage if stage in {"agent", "judge", "extract"} else "other"
+    label = stage if stage in {"agent", "judge", "extract", "compose", "reflect"} else "other"
     with obs.span("deepseek." + label, "LLM") as node:
         node.set_attributes({A.LLM_MODEL_NAME: model, A.LLM_PROVIDER: "deepseek", "rw.usage_known": False})
         if state := obs.current.get():

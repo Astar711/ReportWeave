@@ -46,11 +46,12 @@ async function leave() {
       <RouterLink v-if="identity?.permissions.includes('chat:ask')" to="/chat">问答</RouterLink>
       <RouterLink v-if="identity?.permissions.includes('user:manage')" to="/employees">员工管理</RouterLink>
       <RouterLink v-if="identity?.permissions.includes('document:manage')" to="/libraries">知识库管理</RouterLink>
+      <RouterLink v-if="identity?.permissions.includes('document:manage')" to="/rag">RAG 工作台</RouterLink>
       <RouterLink v-if="$route.name !== 'change'" to="/change-password">修改密码</RouterLink>
       <button class="plain" @click="leave">退出</button>
     </nav>
   </header>
-  <main :class="{ 'workbench-main': $route.name === 'chat' }">
+  <main :class="{ 'workbench-main': $route.name === 'chat', 'rag-main': $route.name === 'rag' }">
     <p v-if="error" role="alert">{{ error }}</p>
     <RouterView v-if="identity || ['login','change'].includes(String($route.name))" :key="$route.path+viewGeneration" />
   </main>

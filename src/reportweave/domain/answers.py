@@ -1,11 +1,12 @@
 """候选回答引用原始年报，表格和图表只引用事实 ID。"""
 
+import re
 from decimal import Decimal
 from typing import Literal, Self
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 
-from reportweave.domain.requirements import Contract, GoalRevision, Text
+from reportweave.domain.requirements import Contract, GoalRevision, Text, Unit
 
 
 class Citation(Contract):
@@ -18,6 +19,14 @@ class Citation(Contract):
     quote: Text  # 原文摘录，供核验器检查数值和口径。
 
 
+class TextFact(Contract):
+    """关联原文的文本事实。"""
+
+    id: Text
+    value: Text
+    citation: Citation
+
+
 class Fact(Contract):
     """一项带有出处的财务数值，供核验、计算和展示复用。"""
 
@@ -26,10 +35,19 @@ class Fact(Contract):
     year: int = Field(strict=True, ge=1000, le=9999)  # 数值所属财年，可与报告年度不同。
     # 用十进制表示金额，最多 26 位有效数字，其中小数最多 8 位。
     value: Decimal = Field(max_digits=26, decimal_places=8)
-    unit: Text
+    unit: Unit
     citation: Citation  # 每项数值都必须单独关联出处。
     basis: Literal["合并", "母公司"] | None = None
     restated: bool | None = None  # None 表示未知，False 表示明确未重述。
+
+
+    @field_validator("value", mode="before")
+    @classmethod
+    def grouped_decimal(cls, value):
+        """仅去除合法的三位分组，保留小数精度，拒绝错位分隔符。"""
+        if isinstance(value, str) and re.fullmatch(r"[+-]?\d{1,3}([,，])\d{3}(?:\1\d{3})*(?:\.\d+)?", value):
+            return value.replace(",", "").replace("，", "")
+        return value
 
 
 class ChartSpec(Contract):
@@ -52,6 +70,7 @@ class Answer(Contract):
     """模型提交的候选回答。普通对话只需正文，其他字段按任务填写。"""
 
     text: Text
+    text_facts: tuple[TextFact, ...] = ()
     facts: tuple[Fact, ...] = Field(default=(), max_length=100)
     pending_review: tuple[ReviewRequest, ...] = Field(default=(), max_length=8)
     citations: tuple[Citation, ...] = ()  # 补充正文引用，例如经营风险的原文依据。
@@ -67,6 +86,9 @@ class Answer(Contract):
     def check_references(self) -> Self:
         """检查回答内部的引用关系。原文是否支持结论由业务核验器检查。"""
         ids = {f.id for f in self.facts}
+        texts = {f.id for f in self.text_facts}
+        if len(texts) != len(self.text_facts) or texts & (ids | self.unavailable | self.pending_ids):
+            raise ValueError("文本事实 ID 冲突")
         pending = self.pending_ids
         if len(pending) != len(self.pending_review) or pending & (ids | self.unavailable):
             raise ValueError("待核验项重复或与已核验、缺失事实冲突")
