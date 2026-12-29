@@ -3,7 +3,10 @@
 /baselines/
 /backups/
 /notes/
+/review/
+/study-notes/
 /experiments/
+/test-results/
 /reports/
 *.md
 !/README.md
@@ -14,6 +17,7 @@
 
 # 本地研究脚本与配套用例
 /scripts/context_stress/
+/scripts/local/
 /scripts/memory_abc/
 /scripts/pg_*.py
 /scripts/llama_*.py

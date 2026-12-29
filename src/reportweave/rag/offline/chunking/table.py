@@ -126,7 +126,8 @@ def _build_table_draft(
                if column.role == "period"} if context.metadata else {}
     values = [cell for cell in cells if cell.text.strip()]
     has_period_values = any(cell.column_index in periods for cell in values)
-    well_supported = (context.title and measure and measure.unit and
+    # 续表须回到 PDF 分别核验表头与数据页，不能因解析器提供了坐标而整块放行。
+    well_supported = (not context.continuation_of and context.title and measure and measure.unit and
                       (measure.unit != "元" or measure.currency) and has_period_values
                       and all(status == "recognized" for status in periods.values())
                       and not any(column.status == "conflict" for column in context.metadata.columns)

@@ -112,8 +112,7 @@ def _supports_row(fact: Fact, hit: ReportSearchHit) -> bool:
             or fact.unit != "元"):
         return False
     # 仅移除报表行号与列举前缀，禁止用子串将“营业总收入”认作“营业收入”。
-    label = re.sub(r"^(?:[一二三四五六七八九十]+、|(?:其中|加|减)[:：])", "", row.label).strip()
-    if fact.metric not in (label, row.label):
+    if fact.metric not in (row.metric, row.label):
         return False
     amount = row.amounts[row.years.index(fact.year)]
     quote = fact.citation.quote

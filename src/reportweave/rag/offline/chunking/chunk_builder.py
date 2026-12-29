@@ -105,7 +105,8 @@ def _resolve_version(document: ParsedDocument, store: DocumentStore) -> Document
 
 def resolve_chunk_source(chunk: Chunk, source: SourceLocation, store: DocumentStore) -> tuple[Path, SourceLocation]:
     """将证据块的指定位置解析为归档 PDF 和物理页坐标。"""
-    if source not in chunk.sources:
+    context = chunk.table.context_sources if chunk.row_evidence and chunk.table else ()
+    if source not in chunk.sources and source not in context:
         raise ValueError("指定位置不在证据块的来源列表中")
     version = store.get_version(chunk.document_version_id)
     if version is None:

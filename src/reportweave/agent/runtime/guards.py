@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 
 from reportweave.agent.runtime.state import RunContext, RunStatus
 from reportweave.agent.tools.contracts import DeliverySearchInput
+from reportweave.reliability import Fault, PartialSearch, TRANSIENT, allow_partial, classify
 
 
 RowDelivery = Literal["auto", "off", "agent"]
@@ -40,6 +41,9 @@ class GuardPolicy(BaseModel):
     max_cost_usd: float | None = Field(default=None, gt=0)
     attempt_timeout: float = Field(default=30, gt=0)
     max_search_attempts: int = Field(default=2, ge=1, le=10)
+    allow_degraded_search: bool = True
+    parallel_reads: bool = False
+    max_provider_attempts: int = Field(default=2, ge=1, le=3)
     backoff_seconds: float = Field(default=0.2, ge=0)
     max_repairs: int = Field(default=2, ge=0, le=10)
     repeat_limit: int = Field(default=2, ge=2)
@@ -133,7 +137,9 @@ class RunGuards:
         self._repair_signatures: set[tuple] = set()
         self.model_calls = self.tool_calls = self.search_attempts = 0
         self.attempts: list[str] = []
+        self.missing_channels: set[str] = set()
         self._warned_at: dict[str, int] = {}
+        self.prepared = []
         self._history: dict[str, tuple[str, int]] = {}
 
     def check(self) -> float:
@@ -177,15 +183,22 @@ class RunGuards:
         if not control.remaining():
             raise TimeoutError
 
-    def before_tool(self, call: dict) -> str:
-        self.check()
+    @staticmethod
+    def tool_key(call: dict) -> str:
         args = call["args"]
         if call["name"] == "search_report_content":
             try:
                 args = DeliverySearchInput.model_validate(args).model_dump(exclude={"delivery_policy"})
             except ValidationError:
                 pass  # 由注册层返回统一的参数错误。
-        key = json.dumps([call["name"], args], sort_keys=True, ensure_ascii=False)
+        return json.dumps([call["name"], args], sort_keys=True, ensure_ascii=False)
+
+    def seen(self, call):
+        return self.tool_key(call) in self._history
+
+    def before_tool(self, call: dict) -> str:
+        self.check()
+        key = self.tool_key(call)
         # 同批请求尚未看到反馈，只有后续轮次再次提交才停止。
         if key in self._warned_at and self._warned_at[key] < self.model_calls:
             raise RunStopped("failed", "重复工具请求未产生新结果")
@@ -211,13 +224,42 @@ class RunGuards:
     def wrap_search(self, service):
         """在工具把异常转为 JSON 前重试。每个逻辑请求只返回一次。"""
         def search(**kwargs):
-            for index in range(self.policy.max_search_attempts):
+            from .checkpoint import active
+            prepaid = bool(self.prepared)
+            future = None
+            if prepaid:
+                expected, future = self.prepared.pop(0)
+                if kwargs != expected:
+                    raise RunStopped("failed", "批次参数不匹配")
+            if journal := active.get():
+                return journal.search(self, kwargs, lambda used, before: attempts(kwargs, used, before, future),
+                                      prepaid=prepaid)
+            return attempts(kwargs, 0, None, future)
+
+        def attempts(kwargs, used, before, future):
+            for index in range(used, self.policy.max_search_attempts):
                 try:
                     with self.attempt():
+                        if before:
+                            before(index)
+                            self.check()
                         self.search_attempts += 1
-                        chunks = service(**kwargs)
-                except (TimeoutError, ConnectionError) as error:
-                    self.attempts.append("timeout" if isinstance(error, TimeoutError) else "connection_error")
+                        binding = allow_partial.set(self.policy.allow_degraded_search)
+                        try:
+                            chunks = future.result() if future is not None and index == 0 else service(**kwargs)
+                        finally:
+                            allow_partial.reset(binding)
+                except RunStopped as stopped:
+                    self.attempts.append(stopped.status)
+                    raise
+                except Exception as error:
+                    cause = classify(error)
+                    if cause not in TRANSIENT:
+                        self.attempts.append("failed" if cause == Fault.UNKNOWN else cause.value)
+                        if cause == Fault.ACCESS:
+                            raise RunStopped("failed", "检索授权失效") from None
+                        raise
+                    self.attempts.append(cause.value)
                     if index + 1 >= self.policy.max_search_attempts:
                         raise
                     delay = uniform(0, min(5.0, self.policy.backoff_seconds * 2**index))
@@ -225,14 +267,12 @@ class RunGuards:
                         raise
                     self.token.wait(delay)
                     self.check()
-                except RunStopped as stopped:
-                    self.attempts.append(stopped.status)
-                    raise
-                except Exception:
-                    self.attempts.append("failed")
-                    raise
                 else:
-                    self.attempts.append("ok")
+                    if isinstance(chunks, PartialSearch):
+                        self.missing_channels.update(chunks.missing)
+                        self.attempts.append("degraded")
+                    else:
+                        self.attempts.append("ok")
                     return chunks
 
         return search

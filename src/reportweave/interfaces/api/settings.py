@@ -17,6 +17,8 @@ class ApiSettings:
     chat_timeout: float = 120
     lease_seconds: float = 15
     event_retention: int = 86400
+    recovery_seconds: float = 45
+    max_attempts: int = 3
 
     def __post_init__(self):
         """禁止在外部明文站点传送登录凭证。"""
@@ -24,7 +26,8 @@ class ApiSettings:
         import math
         if any(not math.isfinite(x) or x <= 0 for x in (
                 self.capacity, self.user_parallel, self.chat_rate, self.queue_size,
-                self.backlog, self.event_retention, self.chat_timeout, self.queue_timeout, self.lease_seconds)):
+                self.backlog, self.event_retention, self.chat_timeout, self.queue_timeout, self.lease_seconds,
+                self.recovery_seconds, self.max_attempts)):
             raise ValueError("问答配额与时间必须为正数")
         url = urlsplit(self.origin)
         if (not url.hostname or url.path or url.query or url.fragment or url.username is not None

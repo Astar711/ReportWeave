@@ -156,7 +156,8 @@ def run_agent(
         raise ValueError("年报范围与当前运行的索引或授权不一致")
 
     # 一次请求只生成一个 run_id，串联后续各轮模型和工具调用。
-    run_id = uuid4().hex
+    from .checkpoint import active
+    run_id = journal.data["run_id"] if (journal := active.get()) else uuid4().hex
     if state := obs.current.get():
         state.run_id = run_id
         state.root.set_attribute("rw.run_id", run_id)
@@ -249,11 +250,11 @@ def _run_loop(
         planned = quick(review, company_names) if quick and guards.context.max_tool_calls else None
         if planned:
             name, args = planned
-            action = AIMessage(content="", tool_calls=[dict(name=name, args=args, id=uuid4().hex)])
+            action = AIMessage(content="", tool_calls=[dict(name=name, args=args, id="quick-" + run_id)])
             guards.check_batch(1)
             messages.append(action)
             _execute_tool_calls(action, by_name, messages, guards, chain, run_id, 1)
-            raw = review.quick_answer(finish("completed", "快速查询"))
+            raw = None if guards.missing_channels else review.quick_answer(finish("completed", "快速查询"))
             if raw:
                 messages.append(AIMessage(content=raw))
                 proposal = finish("completed", "快速查询", raw)
@@ -299,6 +300,14 @@ def _run_loop(
                 progress = "本轮可选行[编号,来源年度,口径]及已保存绑定，允许自行取证：" + json.dumps(
                     dict(rows=choices, saved=list(session.saved)), ensure_ascii=False, separators=(",", ":")) + (
                         "\n" + hint if (harness or execution) and hint else "")
+                plan = getattr(review, "financial", None)
+                if plan and plan.hints:
+                    suggestions = {k: v for k, v in plan.hints.items() if k not in session.saved}
+                    if suggestions:
+                        progress += "\n候选科目仅供搜索，不代表含义相同。可补查、修订或保留原问。" + json.dumps(
+                            dict(list(suggestions.items())[:6]), ensure_ascii=False)
+                if getattr(review, "search_feedback", ""):
+                    progress += "\n需补证：" + review.search_feedback
                 if reflection:
                     reflection.independent(review, model, guards)
                     progress += "\n" + reflection.progress(review, guards, show_limits=not harness)
@@ -307,6 +316,9 @@ def _run_loop(
                         exclude={"original_question", "semantic_requirements"})
                 if finalize and submit:
                     active_tools = [submit]
+            if guards.missing_channels:
+                progress += ("\n本轮检索不完整，缺少 " + ", ".join(sorted(guards.missing_channels)) +
+                             "。核对可见原行后再提交，必要时补查。不能据此断言报告未披露。")
             turn_budget = budget
             turn_model = model
             build_options = {}
@@ -350,7 +362,7 @@ def _run_loop(
                         view = build_context(inputs, budget=turn_budget, counter=counter, tools=active_tools,
                                              history=history, **build_options)
                     except ContextOverflowError:
-                        if inputs is base or allocation:
+                        if inputs is base or allocation or guards.missing_channels:
                             raise
                         view = build_context(base, budget=turn_budget, counter=counter, tools=active_tools, history=history)
                     if allocation:
@@ -458,11 +470,21 @@ def _run_loop(
             if harness and harness.reject_batch(response, messages, guards):
                 continue
             guards.check_batch(len(response.tool_calls))
-            _execute_tool_calls(response, by_name, messages, guards, chain, run_id, guards.model_calls)
+            if (guards.policy.parallel_reads and len(response.tool_calls) > 1 and
+                    all(c["name"] == "search_report_content" for c in response.tool_calls)):
+                from .parallel import read_pair
+                for start in range(0, len(response.tool_calls), 2):
+                    pair = response.tool_calls[start:start + 2]
+                    with read_pair(pair, scope, search_service, guards):
+                        _execute_tool_calls(response.model_copy(update={"tool_calls": pair}), by_name,
+                                            messages, guards, chain, run_id, guards.model_calls)
+            else:
+                _execute_tool_calls(response, by_name, messages, guards, chain, run_id, guards.model_calls)
             if (getattr(type(review), "registered_answer", None)
                     and any(c["name"] == "search_report_content" for c in response.tool_calls)):
                 calls = response.tool_calls
-                reason = row_permission(guards.policy.row_delivery, calls, messages[-len(calls):])
+                reason = ("degraded" if guards.missing_channels else
+                          row_permission(guards.policy.row_delivery, calls, messages[-len(calls):]))
                 raw = review.registered_answer(finish("running", None), company_names,
                                                allow=reason in {"auto", "authorized"})
                 row_event = dict(round=guards.model_calls, mode=guards.policy.row_delivery,

@@ -45,13 +45,15 @@ class IndexArtifact(BaseModel):
 
 
 class IndexManifest(BaseModel):
-    """描述同一索引版本的关键词与向量产物，供查询和实验复现。"""
+    """描述同一版本的关键词、向量与可选财务事实产物。"""
 
     index_version_id: NonEmptyText
     built_at: AwareDatetime
     inputs: tuple[IndexInput, ...] = Field(min_length=1)
     lexical: IndexArtifact
     vector: IndexArtifact
+    # 财务事实按年度列计数，不能加入块数相等的双路约束。
+    facts: IndexArtifact | None = None
 
     @model_validator(mode="after")
     def validate_coverage_counts(self) -> Self:

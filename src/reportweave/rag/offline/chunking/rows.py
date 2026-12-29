@@ -2,6 +2,7 @@
 
 import re
 from collections import defaultdict
+from decimal import Decimal, localcontext
 from hashlib import sha256
 from pathlib import Path
 
@@ -9,16 +10,74 @@ import pymupdf
 
 from reportweave.domain.chunks import Chunk, RowEvidence, TableChunkContent
 from reportweave.domain.parsed_documents import SourceLocation, TableCell
+from reportweave.rag.offline.chunking.row_headers import boundary, compact, verify_header
 from reportweave.rag.offline.parsing.table_provenance import page_text_rows
 
 
-def compact(text: str) -> str:
-    """仅忽略版式空白与冒号宽度，不吞掉符号、千分位或负号。"""
-    return "".join(text.split()).replace("：", ":")
+def _pdf_label(value):
+    """仅在亏损填列说明内允许括号、负号的 OCR 差异，绝不修改数字或科目主体。"""
+    value = compact(value).replace("(", "（").replace(")", "）")
+    return re.sub(r"（((?:净)?亏损(?:总额)?以)“[一−－-]”号填列）$", r"（\1“－”号填列）", value)
 
 
-def verified_rows(chunk: Chunk, year: int, lines: list) -> list[Chunk]:
-    """只处理能直接在同一页核对标题、单位、两列年度与整行原文的报表。"""
+def _in_cells(cells, words, anchors):
+    """同页缺少整行框时，独立单元格框必须与金额词框、原始列头同时吻合。"""
+    boxes = [c.source.bbox for c in cells]
+    if (not all(boxes) or len(words) < 3 or any(a[2] > b[0] + 1 for a, b in zip(boxes, boxes[1:]))):
+        return False
+    for box, word in zip((boxes[0], *boxes[-2:]), (words[0], *words[-2:])):
+        if not (box[0] <= (word[0]+word[2])/2 <= box[2] and box[1] <= (word[1]+word[3])/2 <= box[3]):
+            return False
+    return all(box[0] <= x <= box[2] for box, x in zip(boxes[-2:], anchors))
+
+
+def _match_row(cells, lines, header, page, continued):
+    """用完整行定位，不能用相同金额替代科目。已有锚点与原文不一致时拒绝。"""
+    source = cells[0].row_source
+    if any(c.column_span != 1 or c.row_span != 1 or c.row_source != source
+           or c.source.pdf_page != page for c in cells):
+        return None
+    suffix = "".join(compact(c.text) for c in cells[1:])
+    name = _pdf_label(cells[0].text)
+    candidates = []
+    for i in range(header.start, len(lines)):
+        raw = "".join(lines[i][0].split())
+        text = compact(raw)
+        if boundary(text):
+            break
+        if not text.endswith(suffix) or _pdf_label(text[:-len(suffix)]) != name:
+            continue
+        candidates.append((i, raw[:-len(suffix)]))
+    if len(candidates) != 1:
+        return None
+    i, label = candidates[0]
+    if not continued and sum(compact(line[0]) == compact(lines[i][0]) for line in lines) != 1:
+        return None
+    location = SourceLocation(pdf_page=page, bbox=lines[i][2])
+    if source and (source.pdf_page != page or source.bbox != location.bbox):
+        return None
+    if continued or not source:
+        # 同时比较原文词序与列中心，排除数字串接及列位偏移。
+        if len(lines[i]) < 4 or len(header.anchors) != 2:
+            return None
+        if not continued and (not header.cells or not _in_cells(cells, lines[i][3], header.anchors)):
+            return None
+        words = lines[i][3][-2:]
+        if len(words) != 2 or any(compact(c.text) != w[4] for c, w in zip(cells[-2:], words)):
+            return None
+        x, y = header.anchors
+        # 同页已有逐格边界。长日期的年份词偏左，不能把两年份词的中点当成真实列界。
+        if continued and not (x-(y-x)/2 < (words[0][0]+words[0][2])/2 < (x+y)/2
+                < (words[1][0]+words[1][2])/2 < y+(y-x)/2):
+            return None
+    if re.search(r"[（(]|每股|比率|比例|[%％]|股数|百分点|外币|千元|万元|亿元|美元|港元|单位|元/|元／",
+                 re.sub(r"（(?:净)?亏损(?:总额)?以“[－−-]”号填列）$", "", label)):
+        return None
+    return location, label
+
+
+def verified_rows(chunk: Chunk, year: int, lines: list, tail=None) -> list[Chunk]:
+    """逐行核对授权原件。续表的表题、单位与表头在前页，唯一金额引文在数据页。"""
     t = chunk.table
     if not t or not t.metadata or not t.title or not t.title_source or chunk.usage != "reference_only":
         return []
@@ -27,68 +86,57 @@ def verified_rows(chunk: Chunk, year: int, lines: list) -> list[Chunk]:
     kind = {"income_statement": "利润表", "cash_flow": "现金流量表", "balance_sheet": "资产负债表"}.get(m.statement_type)
     if not scope or not kind or not compact(t.title).endswith(scope + kind):
         return []
-    if m.measure.unit != "元" or m.measure.multiplier != 1 or m.measure.currency not in (None, "CNY"):
-        return []
     columns = sorted(m.columns, key=lambda c: c.column_index)
-    roles = [c.role for c in columns]
-    if (roles not in (["item", "period", "period"], ["item", "note", "period", "period"])
-            or [c.column_index for c in columns] != list(range(len(columns)))
-            or any(c.status != "recognized" for c in columns)):
-        return []
     years = (year, year - 1)
-    if tuple(c.fiscal_year for c in columns[-2:]) != years:
+    if ([c.role for c in columns] not in (["item", "period", "period"], ["item", "note", "period", "period"])
+            or [c.column_index for c in columns] != list(range(len(columns)))
+            or any(c.status != "recognized" for c in columns)
+            or (kind != "资产负债表" and tuple(c.fiscal_year for c in columns[-2:]) != years)):
         return []
-    # 不依赖 OCR 的年份顺序，要求原页存在唯一同序完整表头。
-    labels = [f"{y}年12月31日" if kind == "资产负债表" else f"{y}年度" for y in years]
-    header = "项目" + ("附注" if "note" in roles else "") + "".join(labels)
-    texts = [compact(line[0]) for line in lines]
-    if texts.count(header) != 1 or texts.count(compact(t.title)) != 1:
+    header = verify_header(t, year, scope, kind, lines, tail)
+    if not header:
         return []
-    start, end = texts.index(compact(t.title)), texts.index(header)
-    if not 1 < end - start <= 6:
-        return []
-    units = [s for s in texts[start+1:end] if "单位" in s]
-    if units not in (["单位:元"], ["单位:元币种:人民币"]):
-        return []
-    if m.measure.currency and "人民币" not in units[0]:
-        return []
+    if kind == "资产负债表" and columns[-1].fiscal_year == year:
+        years = (year,)
+    continued = t.continuation_of is not None
+    page = t.title_source.pdf_page + int(continued)
     groups = defaultdict(list)
     for cell in t.cells:
         groups[cell.row_index].append(cell)
     result = []
+    multiplier = m.measure.multiplier
     for cells in groups.values():
         cells.sort(key=lambda c: c.column_index)
-        if [c.column_index for c in cells] != list(range(len(columns))):
+        if [c.column_index for c in cells] != list(range(len(columns))) or not cells[0].text.strip():
             continue
-        source = cells[0].row_source
-        if not source or not source.bbox or source.pdf_page != t.title_source.pdf_page:
+        raw = tuple(compact(c.text) for c in cells[-2:])
+        fraction = r"\.\d{2}" if multiplier == 1 else r"(?:\.\d{1,2})?"
+        if not all(re.fullmatch(r"-?(?:\d{1,3}(?:,\d{3})+|\d+)" + fraction, a) for a in raw):
             continue
-        if any(c.column_span != 1 or c.row_span != 1 or c.row_source != source
-               or c.source.pdf_page != source.pdf_page for c in cells):
+        matched = _match_row(cells, tail if continued else lines, header, page, continued)
+        if not matched:
             continue
-        amounts = tuple(compact(c.text) for c in cells[-2:])
-        if not all(re.fullmatch(r"-?(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2}", a) for a in amounts):
-            continue
-        label = cells[0].text.strip()
-        # 每股收益、比率等指标可覆盖表头的默认单位，不能按元直接放行。
-        if not label or re.search(r"[（(]|每股|比率|比例|[%％]|股数|百分点|外币|万元|亿元", label):
-            continue
-        raw = "".join(compact(c.text) for c in cells)
-        if texts.count(raw) != 1:
-            continue
-        pos = texts.index(raw)
-        if pos <= end or lines[pos][2] != source.bbox:
-            continue
-        if any("单位:" in s or s.startswith("项目") or s.endswith(("利润表", "现金流量表", "资产负债表"))
-               for s in texts[end+1:pos]):
-            continue
-        row = RowEvidence(parent_chunk_id=chunk.chunk_id, label=label, years=years, amounts=amounts,
+        source, label = matched
+        amounts = raw
+        if multiplier != 1:
+            with localcontext() as ctx:
+                ctx.prec = max(map(len, raw)) + 12
+                amounts = tuple(f"{Decimal(v.replace(',', ''))*multiplier:,.2f}" for v in raw)
+        row = RowEvidence(parent_chunk_id=chunk.chunk_id, label=label, years=years, amounts=amounts[:len(years)],
                           scope=scope, source=source)
-        # 保持行、期间与金额显式绑定。没有明示币种时不推测人民币。
-        text = f"{t.title}\n{units[0]}\n{label} | {labels[0]}：{amounts[0]} | {labels[1]}：{amounts[1]}"
+        text = f"{t.title}\n{header.unit}\n"
+        if continued:
+            text += f"表题、单位与表头见第{page-1}页，金额见第{page}页\n"
+        if multiplier != 1:
+            original = " | ".join(f"{k} {v}" for k, v in zip(header.labels[:len(years)], raw))
+            text += f"原列 {original}\n折合单位：元\n"
+        text += label + "".join(f" | {k}：{v}" for k, v in zip(header.labels, row.amounts))
         key = sha256(("pdf-row-v1:" + row.model_dump_json() + text).encode()).hexdigest()
-        content = t.model_copy(update={"cells": tuple(cells), "unit": "元",
-                                       "currency": "人民币" if "人民币" in units[0] else None})
+        anchored = tuple(c.model_copy(update={"row_source": source}) for c in cells)
+        content = t.model_copy(update={"cells": anchored, "unit": "元",
+                                       "title_source": header.title_source, "unit_source": header.unit_source,
+                                       "header_cells": header.cells,
+                                       "currency": "人民币" if "人民币" in header.unit else None})
         result.append(Chunk(chunk_id=key, document_version_id=chunk.document_version_id, kind="table",
                             text=text, section_path=chunk.section_path, sources=(source,), usage="evidence",
                             table=content, row_evidence=row))
@@ -195,5 +243,10 @@ def enrich(chunks: tuple[Chunk, ...], pdf: Path, year: int) -> tuple[Chunk, ...]
             page = t.title_source.pdf_page
             if page not in pages:
                 pages[page] = page_text_rows(doc[page-1], include_words=True)
-            result.extend(verified_rows(chunk, year, pages[page]))
+            tail = None
+            if t.continuation_of and page < len(doc):
+                if page+1 not in pages:
+                    pages[page+1] = page_text_rows(doc[page], include_words=True)
+                tail = pages[page+1]
+            result.extend(verified_rows(chunk, year, pages[page], tail))
     return tuple(result)

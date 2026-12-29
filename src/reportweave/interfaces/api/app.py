@@ -27,11 +27,12 @@ def create_app(provider=production, settings: ApiSettings | None = None):
             services.progress = ProgressReplay(services.jobs, app.state.settings.event_retention)
             stop = asyncio.Event()
             maintenance = asyncio.create_task(services.progress.maintain(stop))
+            recovery = asyncio.create_task(services.scheduler.watch(stop))
             try:
                 yield
             finally:
                 stop.set()
-                await maintenance
+                await asyncio.gather(maintenance, recovery)
                 await services.scheduler.close()
                 app.state.services = None
 

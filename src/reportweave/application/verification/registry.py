@@ -1,6 +1,5 @@
 """请求内的财务行索引。只引用实际返回的、已授权的证据，不持久化用户数据。"""
 
-import re
 from dataclasses import dataclass
 
 from reportweave.domain.answers import Answer, ChartSpec, Citation, Fact
@@ -16,8 +15,10 @@ class Entry:
 
 
 class FactRegistry:
-    def __init__(self, scope, hits):
+    def __init__(self, scope, hits, *, bindings=None):
         self.entries = {}
+        self.bindings = bindings or {}
+        self.parents = {}
         reports = {r.document_version_id: r for r in scope.reports}
         for hit in hits.values():
             row = hit.row_evidence
@@ -28,16 +29,17 @@ class FactRegistry:
                 try:
                     if hit.currency not in (None, "人民币", "CNY") or hit.unit != "元":
                         continue
-                    metric = re.sub(r"^(?:[一二三四五六七八九十]+、|(?:其中|加|减)[:：])", "", row.label).strip()
                     ref = Citation(document_version_id=hit.document_version_id, chunk_id=hit.chunk_id,
                                    pdf_page=row.source.pdf_page, quote=hit.text)
                     fact = Fact(id="row", year=year, value=row.amounts[row.years.index(year)], unit=hit.unit,
-                                metric=metric, basis=row.scope, citation=ref)
+                                metric=row.metric, basis=row.scope, citation=ref)
                     if check_evidence(Answer(text="核对", facts=(fact,)), hits, scope):
                         continue
                 except (ValueError, ArithmeticError):
                     continue
                 self.entries[hit.chunk_id, year] = Entry(report.stock_code, report.report_year, fact)
+                if hit.row_parent:
+                    self.parents[hit.chunk_id] = hit.row_parent[0]
 
     def bind(self, req, report_year, basis, chunk=None):
         """必须唯一匹配企业、财年、来源报告、科目和报表口径。"""
@@ -70,7 +72,7 @@ class FactRegistry:
     def resolve(self, task):
         """按事实槽位绑定证据。跨期操作数必须能由同一报表行证明。"""
         reqs = {r.id: r for r in task.facts if r.kind == "numeric"}
-        sources = {r.id: r.report_year or r.year for r in reqs.values()}
+        sources = task.source_years
         shared = []
         for pair in task.comparisons:
             left, right = reqs[pair.left], reqs[pair.right]
@@ -80,15 +82,17 @@ class FactRegistry:
                 return {}
             current, prior = sorted((left, right), key=lambda f: -f.year)
             source = current.report_year or current.year
-            if prior.report_year not in (None, source):
+            if sources[prior.id] != source:
                 return {}
-            sources[prior.id] = source
             shared.append((current.id, prior.id))
         lookup = {}
         for key, req in reqs.items():
             if req.basis is None and "母公司" in task.original_question:
                 continue
-            fact = self.bind(req, sources[key], req.basis or "合并")
+            target = self.bindings.get(key)
+            fact = self.bind(req, sources[key], req.basis or "合并", target[1] if target else None)
+            if target and fact and fact.citation.document_version_id != target[0]:
+                continue
             if fact:
                 lookup[key] = fact
         for left, right in shared:
@@ -96,7 +100,7 @@ class FactRegistry:
                 lookup.pop(right)
         return lookup
 
-    def candidate(self, task, names=None):
+    def candidate(self, task, names=None, *, parents=None):
         """只有提取器明确声明可结构化交付、证据齐全的任务才能免去语义评审。"""
         if not task.structured:
             return None
@@ -110,8 +114,18 @@ class FactRegistry:
             if not task.chart_type or len(ids) < 2:
                 return None
             chart = ChartSpec(kind=task.chart_type, fact_ids=ids)
-        lines = [f"{r.stock_code} {r.year}年{f.basis}{f.metric}为{f.value:f}{f.unit}（PDF 第{f.citation.pdf_page}页）。"
-                 for r, f in zip(task.facts, facts)]
+        lines = []
+        for req, fact in zip(task.facts, facts):
+            parent = (parents or {}).get(req.id) or self.parents.get(fact.citation.chunk_id)
+            label = f"{parent}项下的{fact.metric}" if parent else fact.metric
+            source = ""
+            if req.report_year and (req.disclosure or req.report_year != req.year or any(
+                    other.id != req.id and (other.stock_code, other.year, other.metric) ==
+                    (req.stock_code, req.year, req.metric) for other in task.facts)):
+                column = "当期列" if req.report_year == req.year else "比较列"
+                source = f"（{req.report_year}年报{column}）"
+            lines.append(f"{req.stock_code} {req.year}年{fact.basis}{label}{source}为{fact.value:f}{fact.unit}"
+                         f"（PDF 第{fact.citation.pdf_page}页）。")
         answer = Answer(text="\n".join(lines), facts=facts, table=ids if "table" in task.deliverables else (), chart=chart)
         if task.claims:
             try:

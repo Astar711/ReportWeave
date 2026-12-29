@@ -1,0 +1,63 @@
+{
+  "version": "cn-annual-1",
+  "concepts": [
+    {"id":"revenue","label":"营业收入","statement":"income_statement","aliases":["营收"]},
+    {"id":"gross_revenue","label":"营业总收入","statement":"income_statement","aliases":["总营收"]},
+    {"id":"cost","label":"营业成本","statement":"income_statement"},
+    {"id":"gross_cost","label":"营业总成本","statement":"income_statement"},
+    {"id":"selling","label":"销售费用","statement":"income_statement"},
+    {"id":"admin","label":"管理费用","statement":"income_statement"},
+    {"id":"rd","label":"研发费用","statement":"income_statement"},
+    {"id":"finance","label":"财务费用","statement":"income_statement"},
+    {"id":"income_tax","label":"所得税费用","statement":"income_statement"},
+    {"id":"net_profit","label":"净利润","statement":"income_statement"},
+    {"id":"parent_profit","label":"归属于母公司股东的净利润","statement":"income_statement","aliases":["归母净利润","归母净利","归属于上市公司股东的净利润"],"basis":"合并"},
+    {"id":"minority_profit","label":"少数股东损益","statement":"income_statement","basis":"合并"},
+    {"id":"comprehensive_income","label":"综合收益总额","statement":"income_statement"},
+    {"id":"other_income","label":"其他收益","statement":"income_statement"},
+    {"id":"interest_expense","label":"利息费用","statement":"income_statement"},
+    {"id":"interest_paid","label":"利息支出","statement":"income_statement"},
+    {"id":"surtax","label":"税金及附加","statement":"income_statement"},
+    {"id":"nonoperating_income","label":"营业外收入","statement":"income_statement"},
+    {"id":"nonoperating_cost","label":"营业外支出","statement":"income_statement"},
+    {"id":"commission","label":"手续费及佣金支出","statement":"income_statement"},
+    {"id":"parent_comprehensive","label":"归属于母公司所有者的综合收益总额","statement":"income_statement","basis":"合并"},
+    {"id":"minority_comprehensive","label":"归属于少数股东的综合收益总额","statement":"income_statement","basis":"合并"},
+    {"id":"operating_interest","label":"利息收入","statement":"income_statement","parent":"营业总收入"},
+    {"id":"finance_interest","label":"利息收入","statement":"income_statement","parent":"财务费用"},
+    {"id":"operating_net","label":"经营活动产生的现金流量净额","statement":"cash_flow","aliases":["经营现金流净额","经营活动现金流量净额"]},
+    {"id":"investing_net","label":"投资活动产生的现金流量净额","statement":"cash_flow","aliases":["投资现金流净额","投资活动现金流量净额"]},
+    {"id":"financing_net","label":"筹资活动产生的现金流量净额","statement":"cash_flow","aliases":["筹资现金流净额","筹资活动现金流量净额"]},
+    {"id":"operating_in","label":"经营活动现金流入小计","statement":"cash_flow"},
+    {"id":"operating_out","label":"经营活动现金流出小计","statement":"cash_flow"},
+    {"id":"investing_in","label":"投资活动现金流入小计","statement":"cash_flow"},
+    {"id":"investing_out","label":"投资活动现金流出小计","statement":"cash_flow"},
+    {"id":"financing_out","label":"筹资活动现金流出小计","statement":"cash_flow"},
+    {"id":"cash_increase","label":"现金及现金等价物净增加额","statement":"cash_flow"},
+    {"id":"opening_cash","label":"期初现金及现金等价物余额","statement":"cash_flow"},
+    {"id":"closing_cash","label":"期末现金及现金等价物余额","statement":"cash_flow"},
+    {"id":"cash_tax","label":"支付的各项税费","statement":"cash_flow"},
+    {"id":"employee_cash","label":"支付给职工以及为职工支付的现金","statement":"cash_flow"},
+    {"id":"investments_paid","label":"投资支付的现金","statement":"cash_flow"},
+    {"id":"investment_income_received","label":"取得投资收益收到的现金","statement":"cash_flow"},
+    {"id":"sales_cash","label":"销售商品、提供劳务收到的现金","statement":"cash_flow"},
+    {"id":"cash_refunds","label":"收到的税费返还","statement":"cash_flow"},
+    {"id":"cash_purchases","label":"购买商品、接受劳务支付的现金","statement":"cash_flow"},
+    {"id":"operating_other_in","label":"收到其他与经营活动有关的现金","statement":"cash_flow"},
+    {"id":"operating_other_out","label":"支付其他与经营活动有关的现金","statement":"cash_flow"},
+    {"id":"financing_other_out","label":"支付其他与筹资活动有关的现金","statement":"cash_flow"},
+    {"id":"asset_disposal","label":"处置固定资产、无形资产和其他长期资产收回的现金净额","statement":"cash_flow"},
+    {"id":"asset_purchase","label":"购建固定资产、无形资产和其他长期资产支付的现金","statement":"cash_flow"}
+  ],
+  "ambiguous": {
+    "经营现金流": [
+      "operating_net",
+      "operating_in",
+      "operating_out"
+    ],
+    "利润": [
+      "net_profit",
+      "parent_profit"
+    ]
+  }
+}

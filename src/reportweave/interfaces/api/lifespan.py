@@ -1,9 +1,11 @@
 from contextlib import contextmanager
+from os import getenv
 from pathlib import Path
-from threading import Lock
+from threading import Lock, RLock
 from dataclasses import replace
 from reportweave.application.rag.workbench import Workbench
 from reportweave.rag.online.pipeline import execute
+from reportweave.rag.online.resources import RankingCache, Serialized, holding
 
 from sqlalchemy import text
 
@@ -38,7 +40,7 @@ class Services:
     def ready(self):
         """核对真实迁移版本与本地检索后端。"""
         with self.db.engine.connect() as conn:
-            if conn.scalar(text("SELECT version_num FROM alembic_version")) != "0012":
+            if conn.scalar(text("SELECT version_num FROM alembic_version")) != "0013":
                 raise RuntimeError("迁移版本不匹配")
         self.probe()
 
@@ -65,17 +67,7 @@ def production():
                 if search.fts.count_records() != manifest.lexical.record_count:
                     raise RuntimeError("索引记录数不一致")
 
-            def guarded_search(*, profile=None, observe=None, **kwargs):
-                """串行使用进程共享的编码、精排与原块缓存。"""
-                while not lock.acquire(timeout=0.1):
-                    check_control()
-                try:
-                    check_control()
-                    if profile is None:
-                        return search(**kwargs)
-                    return execute(replace(search, observe_ranks=observe),profile,**kwargs)
-                finally:
-                    lock.release()
+            dispatcher = SearchDispatcher(search, lock)
 
             def deny(caller_id):
                 """缺少本次请求的授权解析器时拒绝服务。"""
@@ -88,12 +80,50 @@ def production():
             def factory(store):
                 """DeepSeek 客户端含可变调用计数，必须按轮隔离。"""
                 client = model.model_copy(update={"calls": []})
-                return build_chat(docs, guarded_search, deny, client, None, store, coordinator, memory_encode=encode_memory)
+                return build_chat(docs, dispatcher, deny, client, None, store, coordinator, memory_encode=encode_memory)
 
             from reportweave.application.rag.experiment import run_trial
-            services = Services(db, docs, lambda: manifest, factory, probe, guarded_search)
-            services.rag.trial = lambda data, plan, auth: run_trial(data, plan, search, lock, auth)
+            services = Services(db, docs, lambda: manifest, factory, probe, dispatcher)
+            # 恢复从清单校验原件，不能用进程内的旧 LRU 掩盖原件变化。
+            services.turns.load_document = search.reader._read
+            services.turns.search_config = search.settings.model_dump(mode="json")
+            services.rag.trial = lambda data, plan, auth: run_trial(data, plan, dispatcher.trial, lock, auth)
             yield services
     finally:
         tracing.shutdown()
         db.close()
+
+
+class SearchDispatcher:
+    """仅在双路独立连接池上缩小临界区。工作台调试与问答共用模型许可。"""
+
+    def __init__(self, search, lock):
+        from reportweave.infrastructure.search_postgres import PooledSearch
+        self.lock = lock
+        self.pooled = all(isinstance(x, PooledSearch) for x in (search.fts, search.vectors))
+        mode = getenv("RW_SEARCH_LOCK", "gpu")
+        if mode not in {"gpu", "pipeline"}:
+            raise ValueError("未知的检索锁策略")
+        self.fine = self.pooled and mode == "gpu"
+        self.cache = RankingCache(int(getenv("RW_RANK_CACHE_SIZE", "0")),
+                                  float(getenv("RW_RANK_CACHE_TTL", "60")))
+        # 实验代码已持有 lock，不能再让其进入同一把非重入锁。
+        self.trial = replace(search, tokenizer=Serialized(search.tokenizer, RLock(), check_control))
+        self.serial = replace(self.trial, cache=self.cache)
+        self.online = replace(self.serial, gpu=lock, embedder=Serialized(search.embedder, lock, check_control))
+
+    @property
+    def parallel_safe(self):
+        return self.pooled and self.fine
+
+    def __call__(self, *, profile=None, observe=None, **kwargs):
+        def retrieve(search):
+            if observe:
+                search = replace(search, observe_ranks=observe)
+            return search(**kwargs) if profile is None else execute(search, profile, **kwargs)
+
+        check_control()
+        if self.fine:
+            return retrieve(self.online)
+        with holding(self.lock, check_control, "pipeline"):
+            return retrieve(self.serial)

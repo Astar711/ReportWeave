@@ -1,5 +1,6 @@
 """保存供检索和原文引用使用的证据块。"""
 
+import re
 from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, Field, StringConstraints, model_validator
@@ -24,16 +25,38 @@ class TableChunkContent(BaseModel):
     continuation_of: SourceLocation | None = None
     metadata: TableMetadata | None = None
 
+    @property
+    def context_sources(self) -> tuple[SourceLocation, ...]:
+        """表题、单位和各层表头独立回链，不作为金额引文的候选页。"""
+        locations = [self.title_source, self.unit_source, *(cell.source for cell in self.header_cells)]
+        result = []
+        for source in locations:
+            if source and source.bbox and source not in result:
+                result.append(source)
+        return tuple(result)
+
 
 class RowEvidence(BaseModel):
     """经 PDF 原行、列序及表头核对的年度金额，原表块仍独立保留。"""
 
     parent_chunk_id: NonEmptyText
     label: NonEmptyText
-    years: tuple[int, int]
-    amounts: tuple[NonEmptyText, NonEmptyText]
+    # 年末与同年年初并列时，年度证据仅收录首列年末数。年初原值留在表格中。
+    years: tuple[int, int] | tuple[int]
+    amounts: tuple[NonEmptyText, NonEmptyText] | tuple[NonEmptyText]
     scope: Literal["合并", "母公司"]
     source: SourceLocation
+
+    @property
+    def metric(self) -> str:
+        return self.normalize_label(self.label)
+
+    @staticmethod
+    def normalize_label(raw: str) -> str:
+        """只剥离报表编号、列举前缀及明确的亏损符号说明，完整标签仍用于引文。"""
+        label = re.sub(r"^(?:[一二三四五六七八九十]+、|(?:其中|加|减)[:：])", "", raw).strip()
+        label = re.sub(r"^\d+[.．、]\s*(?=[\u4e00-\u9fff])", "", label)
+        return re.sub(r"[（(](?:净)?亏损(?:总额)?以[“\"][－−-][”\"]号填列[）)]$", "", label)
 
 
 class Chunk(BaseModel):
@@ -49,6 +72,8 @@ class Chunk(BaseModel):
     usage: Literal["evidence", "reference_only"]
     table: TableChunkContent | None = None
     row_evidence: RowEvidence | None = None
+    # 读取已校验文档时从同表原始行重建，不以缓存中的声明为凭。
+    row_parent: tuple[NonEmptyText, SourceLocation] | None = None
 
     @model_validator(mode="after")
     def validate_content(self) -> Self:
@@ -56,9 +81,17 @@ class Chunk(BaseModel):
         if self.row_evidence:
             row = self.row_evidence
             if (not self.table or self.usage != "evidence" or self.sources != (row.source,)
-                    or not row.source.bbox or row.years[0] <= row.years[1]
+                    or not row.source.bbox or len(row.years) != len(row.amounts)
+                    or (len(row.years) == 2 and row.years[0] <= row.years[1])
                     or any(c.row_source != row.source for c in self.table.cells if c.text.strip())):
                 raise ValueError("行级证据必须绑定唯一的原行坐标和有序年度")
+            if self.table.continuation_of:
+                page = row.source.pdf_page - 1
+                context = (self.table.title_source, self.table.unit_source,
+                           *(c.source for c in self.table.header_cells))
+                if (self.table.continuation_of.pdf_page != page or not self.table.header_cells
+                        or any(not s or not s.bbox or s.pdf_page != page for s in context)):
+                    raise ValueError("续表行必须带前页标题、单位和各层表头坐标")
         if self.kind == "text":
             if self.table is not None:
                 raise ValueError("正文证据块不能包含表格内容")

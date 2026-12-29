@@ -1,23 +1,49 @@
-"""DeepSeek 官方 HTTPS 接口。实验实例跨三个阶段计数，无隐式重试。"""
+"""DeepSeek HTTPS 适配器。只有明确未送达或被限流的请求可有界重发。"""
 
 import json
 import os
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
+from random import uniform
+from ssl import SSLCertVerificationError
+from time import sleep
 from http.client import HTTPException, HTTPSConnection
 from pathlib import Path
 from time import monotonic
+from typing import ClassVar
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage
 from reportweave.agent.context.metering import wire_messages
 from langchain_core.outputs import ChatGeneration, ChatResult
 from langchain_core.utils.function_calling import convert_to_openai_tool
-from pydantic import Field, SecretStr
+from pydantic import Field, PrivateAttr, SecretStr
 
-from reportweave.agent.runtime.guards import current_control
+from reportweave.agent.runtime.guards import RunStopped, current_control
+from reportweave.agent.runtime.spend import current
+from reportweave.observability import tracing as obs
+from reportweave.reliability import Circuit, CircuitOpen, DependencyError, Fault
 
 
-class DeepSeekError(RuntimeError):
+class DeepSeekError(DependencyError):
     """配置、连接或响应异常。错误信息不回显请求头和响应正文。"""
+
+
+class NotAccepted(DeepSeekError):
+    def __init__(self, message, fault, wait=0.0):
+        super().__init__(message, fault)
+        self.wait = wait
+
+
+def retry_after(value, at):
+    if not isinstance(value, str):
+        return 0.0
+    try:
+        if value.isdecimal():
+            return float(value)
+        return max(0.0, (parsedate_to_datetime(value) - at).total_seconds())
+    except (ValueError, TypeError, OverflowError):
+        return float("inf")  # 非法提示不猜测重试窗口。
 
 
 class DeepSeekChat(BaseChatModel):
@@ -25,12 +51,15 @@ class DeepSeekChat(BaseChatModel):
 
     # 排除模型序列化与对象展示中的密钥字段。
     api_key: SecretStr = Field(exclude=True, repr=False)
+    supports_checkpoints: ClassVar[bool] = True
     model: str = "deepseek-v4-flash"
     max_tokens: int = Field(default=2048, gt=0)
     timeout: float = Field(default=45, gt=0)
     # 同一实验实例的提取、Agent 和评审请求共用上限。
     max_calls: int = Field(default=12, gt=0)
     calls: list[dict] = Field(default_factory=list, exclude=True, repr=False)
+    # 聊天工厂浅拷贝每轮 calls，保留同一服务实例的健康状态。
+    _circuit: Circuit = PrivateAttr(default_factory=Circuit)
 
     @classmethod
     def from_env(cls, path: Path = Path(".env"), **kwargs):
@@ -56,20 +85,80 @@ class DeepSeekChat(BaseChatModel):
         return self.bind(tools=[convert_to_openai_tool(t) for t in tools], **kwargs)
 
     def _request(self, messages, stage, **kwargs):
-        """发送一次同步请求，校验响应并记录该阶段的用量和耗时。"""
+        from reportweave.agent.runtime.checkpoint import active
+        if journal := active.get():
+            meter = current.get()
+            if meter is None:
+                journal.stop()
+            return journal.model(self, stage, messages, kwargs, meter,
+                                 lambda: self._perform(messages, stage, **kwargs))
+        return self._perform(messages, stage, **kwargs)
+
+    def _perform(self, messages, stage, **kwargs):
+        """物理尝试逐次预检。连接、退避和读取共同消耗本次调用窗口。"""
+        from reportweave.agent.runtime.checkpoint import active
         control = current_control.get()
-        if control and (control.token.cancelled() or control.remaining() <= 0):
-            raise TimeoutError
-        if len(self.calls) >= self.max_calls:
-            raise DeepSeekError("本次实验的 API 请求上限已耗尽")
-        # 有运行时控制时，网络超时不能超过本次调用剩余时间。
-        timeout = min(self.timeout, control.remaining()) if control else self.timeout
+        meter = current.get()
+        attempts = meter.policy.max_provider_attempts if meter else 1
+        deadline = monotonic() + self.timeout
+        if control:
+            deadline = min(control.deadline, deadline)
+        if meter:
+            deadline = min(deadline, monotonic() + meter.policy.attempt_timeout)
+
+        def cancelled():
+            return control is not None and control.token.cancelled()
+
+        def remaining():
+            left = deadline - monotonic()
+            if cancelled() or left <= 0:
+                raise TimeoutError
+            return left
+
         from reportweave.observability.usage import model_call
-        with model_call(self.model, stage) as (node, at):
-            from reportweave.agent.runtime.spend import current
-            if meter := current.get():
-                meter.preflight(self.model, stage, messages, kwargs, self.max_tokens, at)
-            return self._send(messages, stage, timeout, node, at, **kwargs)
+        for index in range(attempts):
+            remaining()
+            if len(self.calls) + (meter.reserved_calls(stage) if meter else 0) >= self.max_calls:
+                if meter:
+                    raise RunStopped("budget_exhausted", "模型物理调用上限已耗尽")
+                raise DeepSeekError("本次实验的 API 请求上限已耗尽")
+            try:
+                with self._circuit.permit(cancelled=cancelled):
+                    if meter:
+                        meter.preflight(self.model, stage, messages, kwargs, self.max_tokens, datetime.now(UTC))
+                    try:
+                        remaining()
+                        if meter and (journal := active.get()):
+                            journal.reserve(meter)
+                        timeout = remaining()
+                    except TimeoutError:
+                        if meter:
+                            meter.settle("not_sent")
+                        raise
+                    try:
+                        with model_call(self.model, stage) as (node, at):
+                            node.set_attribute("rw.attempt", index + 1)
+                            if index and (state := obs.current.get()):
+                                state.totals["provider_retries"] = state.totals.get("provider_retries", 0) + 1
+                            answer = self._send(messages, stage, timeout, node, at, **kwargs)
+                            remaining()
+                            return answer
+                    finally:
+                        if meter:
+                            meter.settle("unknown")
+            except CircuitOpen:
+                obs.failure(Fault.OPEN.value)
+                raise DeepSeekError("模型暂不可用", Fault.OPEN) from None
+            except NotAccepted as exc:
+                if index + 1 >= attempts:
+                    raise
+                wait = max(exc.wait, uniform(0, min(5.0, meter.policy.backoff_seconds * 2**index)))
+                if wait >= remaining():
+                    raise
+                if control:
+                    control.token.wait(wait)
+                else:
+                    sleep(wait)
 
     def _send(self, messages, stage, timeout, node, at, **kwargs):
         """从供应商响应采集实际用量，截断或解析失败也可能已经计费。"""
@@ -77,24 +166,49 @@ class DeepSeekChat(BaseChatModel):
         stats = {"stage": stage}
         self.calls.append(stats)  # 发出请求前计数，失败尝试也占用额度。
         start = monotonic()
+        meter = current.get()
         conn = HTTPSConnection("api.deepseek.com", timeout=timeout)
+        sent = False
+
+        def refresh():
+            left = timeout - (monotonic() - start)
+            control = current_control.get()
+            if left <= 0 or (control and control.token.cancelled()):
+                raise TimeoutError
+            if conn.sock:
+                conn.sock.settimeout(left)
+
         try:
             payload = dict(model=self.model, messages=messages, max_tokens=self.max_tokens,
                            thinking={"type": "disabled"}, stream=False, **kwargs)
-            conn.request("POST", "/chat/completions", json.dumps(payload).encode(),
+            body = json.dumps(payload).encode()
+            conn.connect()
+            refresh()
+            sent = True  # request 中断也可能已有部分数据送达。
+            conn.request("POST", "/chat/completions", body,
                          {"Authorization": "Bearer " + self.api_key.get_secret_value(),
                           "Content-Type": "application/json"})
+            refresh()
             response = conn.getresponse()
             stats["status"] = response.status
             if response.status != 200:
-                raise DeepSeekError(f"DeepSeek {stage} 请求失败，HTTP {response.status}")
+                message = f"DeepSeek {stage} 请求失败，HTTP {response.status}"
+                if response.status == 429:
+                    if meter:
+                        meter.settle("rejected")
+                    raise NotAccepted(message, Fault.BUSY, retry_after(response.getheader("Retry-After"), at))
+                if response.status in {400, 401, 403, 404, 422} and meter:
+                    meter.settle("rejected")
+                cause = (Fault.UNAVAILABLE if response.status >= 500 else
+                         Fault.CONFIG if response.status in {401, 403} else Fault.INVALID)
+                raise DeepSeekError(message, cause)
+            refresh()
             data = json.loads(response.read())
             usage = data.get("usage") or {}
             record_usage(node, self.model, usage, at)
             if not isinstance(usage, dict):
                 usage = {}
-            from reportweave.agent.runtime.spend import current
-            if meter := current.get():
+            if meter:
                 meter.charge(self.model, usage, at)
             stats.update(model=data.get("model"), input_tokens=usage.get("prompt_tokens"),
                          output_tokens=usage.get("completion_tokens"))
@@ -102,15 +216,25 @@ class DeepSeekChat(BaseChatModel):
             stats.update(finish_reason=choice.get("finish_reason"), output_limit=payload["max_tokens"])
             # HTTP 成功仍可能发生输出截断，不能直接把残缺内容交给 Loop。
             if choice["finish_reason"] not in ("stop", "tool_calls"):
-                raise DeepSeekError("模型输出截断或未完成")
+                raise DeepSeekError("模型输出截断或未完成", Fault.INVALID)
+            if not isinstance(choice["message"], dict):
+                raise TypeError
             return choice["message"]
+        except SSLCertVerificationError:
+            raise DeepSeekError("模型服务证书异常", Fault.INVALID) from None
         except TimeoutError:
+            if not sent:
+                raise NotAccepted("模型连接超时", Fault.TIMEOUT) from None
             raise
-        except (HTTPException, OSError) as exc:
-            raise DeepSeekError(f"DeepSeek 连接失败 {type(exc).__name__} {getattr(exc, 'errno', '')}") from None
-        except (ValueError, KeyError, IndexError, TypeError):
-            raise DeepSeekError("DeepSeek 响应格式异常") from None
+        except (HTTPException, OSError):
+            if not sent:
+                raise NotAccepted("模型连接失败", Fault.CONNECTION) from None
+            raise DeepSeekError("模型响应中断，用量未知", Fault.CONNECTION) from None
+        except (ValueError, KeyError, IndexError, TypeError, AttributeError):
+            raise DeepSeekError("DeepSeek 响应格式异常", Fault.INVALID) from None
         finally:
+            if meter and not sent:
+                meter.settle("not_sent")
             stats["elapsed_ms"] = round((monotonic() - start) * 1000)
             conn.close()
 

@@ -49,7 +49,8 @@ class Authentication:
     @staticmethod
     def authenticate_in(session, token: str) -> AuthenticatedUser:
         """在授权服务已有的事务中校验同一登录，避免额外借用连接。"""
-        identity = AuthSessionRepository(session).resolve_identity(hash_token(token))
+        from reportweave.infrastructure.database.repositories.auth_sessions import login_key
+        identity = AuthSessionRepository(session).resolve_identity(login_key(token))
         if identity is None:
             raise AuthenticationError("登录已失效")
         user_id, must_change = identity

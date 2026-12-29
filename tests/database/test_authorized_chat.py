@@ -144,3 +144,34 @@ def test_history_after_revocation(chat, enterprise):
     e.access.grants.set_grant(e.admin, e.user, e.library, enabled=False)
     assert ask().answer == "无资料"
     assert "旧的受限答案" not in str(invoke.call_args)
+
+
+def test_revoke_while_parallel_candidate_is_running(chat, enterprise):
+    """第二项先完成并触发真实撤权，未确认的两项都不得用于生成或交付。"""
+    from threading import Barrier, Event
+    from reportweave.rag.online.resources import authorized
+    service, invoke, ask = chat
+    service.policy = service.policy.model_copy(update={"parallel_reads": True})
+    service.search_service.parallel_safe = True
+    start = Barrier(2)
+    revoked = Event()
+    e = enterprise
+
+    def lookup(**kw):
+        assert authorized.get().caller == str(e.user)
+        start.wait(3)
+        if kw["query"] == "利润":
+            e.access.grants.set_grant(e.admin, e.user, e.library, enabled=False)
+            revoked.set()
+        else:
+            assert revoked.wait(4)
+        return ()
+
+    service.search_service.side_effect = lookup
+    invoke.return_value = AIMessage(content="", tool_calls=[
+        dict(id=str(i), name="search_report_content", args=dict(stock_code="000858", report_year=2024, query=q))
+        for i, q in enumerate(("营收", "利润"))])
+    with pytest.raises(AccessDenied):
+        ask()
+    assert not start.broken and revoked.is_set() and invoke.call_count == 1
+    assert not service.store.load(str(e.user), "same") and authorized.get() is None

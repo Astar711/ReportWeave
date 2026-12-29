@@ -10,6 +10,14 @@ from reportweave.infrastructure.database.repositories.conversations import Conve
 
 def failure_hint(code):
     """仅向任务所有者提供操作建议，隐藏内部异常、工具名及受限文档。"""
+    if code == "budget_exhausted":
+        return "本轮执行预算不足，请缩小问题范围后重试。"
+    if code == "uncertain_call":
+        return "上次请求的结果未确认，已停止自动重发。重新提问可能产生额外用量。"
+    if code in {"checkpoint_invalid", "recovery_exhausted"}:
+        return "原任务无法安全续跑，请核对资料范围和当前对话后重新提问。"
+    if code in {"lease_lost", "circuit_open", "rate_limited", "unavailable"}:
+        return "服务暂时繁忙，请稍后重试。"
     if code == "access":
         return "当前登录或资料授权发生变化，请重新登录或联系管理员。"
     if code == "persistence":
@@ -19,7 +27,8 @@ def failure_hint(code):
     if code in {"incomplete", "invalid_review", "invalid_answer", "judge_reject", "judge_repair",
                 "amounts_mismatch", "evidence_mismatch", "lineage_mismatch"}:
         return "本次回答未通过核验，暂无法提供可靠结论。"
-    if code in {"model_error", "extraction_error", "empty_answer"}:
+    if code in {"model_error", "extraction_error", "empty_answer", "connection_error",
+                "invalid_response", "provider_config"}:
         return "模型服务暂时无法完成回答，请稍后重试。"
     if code == "retrieval_error":
         return "资料检索暂时不可用，请稍后重试。"
@@ -83,8 +92,16 @@ class JobControl:
             raise LookupError
         status = row.status
         if status in ("queued", "running"):
-            if row.expires <= session.scalar(select(func.clock_timestamp())):
-                status = "cancelled" if row.cancel_requested else "failed"
+            now = session.scalar(select(func.clock_timestamp()))
+            if row.expires <= now:
+                if row.cancel_requested:
+                    status = "cancelled"
+                elif row.recover_until and row.recover_until > now:
+                    status = "queued"
+                elif row.deadline and min(row.deadline, row.queue_deadline or row.deadline) <= now:
+                    status = "timed_out"
+                else:
+                    status = "failed"
             elif row.cancel_requested:
                 status = "cancelling"
         return dict(task_id=row.task_id, conversation_id=row.conversation_id,

@@ -27,6 +27,7 @@ from reportweave.rag.online.contracts import FusionCandidate, RankedCandidate, R
 from reportweave.rag.online.query.processor import process_query
 from reportweave.rag.online.retrieval.fusion import reciprocal_rank_fusion
 from reportweave.rag.online.report_search import ReportSearch
+from reportweave.reliability import Circuit, DependencyError, PartialSearch, allow_partial
 
 
 def block(key, text, section="经营分析", page=2, usage="evidence"):
@@ -142,6 +143,60 @@ def test_empty_and_failed_retrieval_are_distinct(service):
     service.reranker.rerank.assert_not_called()
     with pytest.raises(TimeoutError):
         run(replace(service, vectors=Mock(search=Mock(side_effect=TimeoutError))))
+
+
+def guarded_query(service, **kwargs):
+    binding = allow_partial.set(True)
+    try:
+        return run(service, **kwargs)
+    finally:
+        allow_partial.reset(binding)
+
+
+@pytest.mark.parametrize("key", ["dense", "bm25", "rerank"])
+def test_degrade_only_transient_errors_keep_authorized_rows(service, key):
+    broken = Mock(search=Mock(side_effect=ConnectionResetError))
+    if key == "dense":
+        service = replace(service, vectors=broken)
+    elif key == "bm25":
+        service = replace(service, fts=broken)
+    else:
+        service.reranker.rerank.side_effect = TimeoutError
+    result = guarded_query(service)
+    assert isinstance(result, PartialSearch) and result.missing == (key,)
+    assert result.chunks and {c.document_version_id for c in result.chunks} == {"doc"}
+    if key == "rerank":
+        assert [c.chunk_id for c in result.chunks] == ["z", "a"]
+    with pytest.raises((TimeoutError, ConnectionError)):
+        run(service)
+
+
+def test_unavailable_and_corruption_never_become_partial_evidence(service):
+    broken = Mock(search=Mock(side_effect=TimeoutError))
+    with pytest.raises(DependencyError):
+        guarded_query(replace(service, fts=broken, vectors=broken))
+    with pytest.raises(DependencyError):
+        guarded_query(replace(service, vectors=broken, mode="dense"))
+    with pytest.raises(PermissionError):
+        guarded_query(replace(service, fts=Mock(search=Mock(side_effect=PermissionError))))
+    with pytest.raises(KeyError):
+        guarded_query(replace(service, vectors=Mock(search=Mock(return_value=[VectorHit("foreign",1.)]))))
+    service.reranker.rerank.side_effect = lambda *_: [float("nan"), 0.]
+    with pytest.raises(ValueError, match="分数"):
+        guarded_query(service)
+
+
+def test_recovery_of_single_channel(service):
+    clock = [0.]
+    service.circuits["dense"] = Circuit(2, 4, lambda: clock[0])
+    wrapper = Mock(side_effect=[TimeoutError(), TimeoutError(), [VectorHit("a", .9)]])
+    degraded = replace(service, vectors=Mock(search=wrapper))
+    for _ in range(3):
+        assert guarded_query(degraded).missing == ("dense",)
+    assert wrapper.call_count == 2
+    clock[0] = 4.
+    assert [c.chunk_id for c in guarded_query(degraded)] == ["a", "z"]
+    assert wrapper.call_count == 3
 
 
 def test_expansion_respects_section_usage_page_and_source_order():
@@ -359,3 +414,100 @@ def test_activation_rejects_stale_or_partial(tmp_path, monkeypatch, service):
     with pytest.raises(ValueError):
         runtime.activate_index("old", "new", Mock())
     assert not (tmp_path / ".activate.lock").exists()
+
+
+def test_candidate_cache_scope_version_policy_and_fresh_window(service):
+    from reportweave.rag.online.resources import ReadScope, RankingCache, reading
+    cache = RankingCache()
+    engine = replace(service,cache=cache)
+    verify = Mock()
+    user = ReadScope("alice",frozenset({"doc"}),verify)
+    with reading(user):
+        first = run(engine,limit=1)
+        second = run(engine,query="  营收 ",limit=2)
+        assert len(first)==1 and len(second)==2 and first[0]==second[0]
+        assert service.reranker.rerank.call_count==1 and verify.call_count==2
+        # 命中也必须回到原授权域，不能用先前的成功替代当前的权限检查。
+        verify.side_effect = PermissionError
+        with pytest.raises(PermissionError):
+            run(engine)
+        verify.side_effect = None
+        with pytest.raises(ValueError):
+            run(engine,index_version_id="new")
+        with pytest.raises(PermissionError):
+            run(engine,document_version_id="other")
+        run(replace(engine,aliases=False))
+        run(replace(engine,settings=engine.settings.model_copy(update={"rrf_k":30})))
+        run(replace(engine,observe_ranks=Mock()))
+    with reading(replace(user,caller="bob")):
+        run(engine)
+    with reading(replace(user,versions=frozenset({"doc","other"}))):
+        run(engine)
+    run(engine)  # 未绑定问答身份的工作台或 CLI 不共享
+    assert service.reranker.rerank.call_count==7
+    assert len(cache.entries)==5 and "营业收入" not in repr(cache.entries)
+
+
+def test_degraded_and_denied_results_do_not_fill_cache(service):
+    from reportweave.rag.online.resources import ReadScope, RankingCache, reading
+    cache = RankingCache()
+    engine = replace(service,cache=cache)
+    user = ReadScope("u",frozenset({"doc"}),Mock())
+    with reading(user):
+        broken = Mock(search=Mock(side_effect=TimeoutError))
+        assert isinstance(guarded_query(replace(engine,vectors=broken)),PartialSearch)
+        assert not cache.entries
+        user.verify.side_effect = PermissionError
+        with pytest.raises(PermissionError):
+            run(engine)
+        assert not cache.entries and not cache.inflight
+        user.verify.side_effect = None
+        assert len(run(engine))==2 and len(cache.entries)==1
+
+
+def test_cache_does_not_store_final_financial_selection(service):
+    from reportweave.rag.online.resources import ReadScope, RankingCache, reading
+    engine = replace(service,cache=RankingCache(),facts=Mock())
+    scope = ReportScope("idx",(ScopedReport("000858",2024,"doc"),))
+    financial = Mock(scope=scope)
+    financial.combine.side_effect = lambda facts,doc,version,results,limit,fits: results[-1:]
+    with reading(ReadScope("u",frozenset({"doc"}),Mock())):
+        plain = run(engine)
+        assert run(engine,financial=financial)==plain[-1:]
+        assert run(engine)==plain
+    assert service.reranker.rerank.call_count==1 and financial.combine.call_count==1
+
+
+def test_pg_wait_outside_gpu_slot(service):
+    from threading import Lock
+    from reportweave.rag.online.resources import Serialized
+    gpu = Lock()
+    embed = service.embedder.embed
+    vector_search = service.vectors.search
+    rank = service.reranker.rerank
+    phases=[]
+    def encode(texts):
+        phases.append(("encode",gpu.locked()))
+        return embed(texts)
+    def retrieve(*args,**kwargs):
+        phases.append(("sql",gpu.locked()))
+        return vector_search(*args,**kwargs)
+    def rerank(query,items):
+        phases.append(("rank",gpu.locked()))
+        return rank(query,items)
+    engine=replace(service,gpu=gpu,vectors=Mock(search=retrieve),reranker=Mock(rerank=rerank),
+                   embedder=Serialized(Mock(embed=encode),gpu,service.checkpoint))
+    assert run(engine)
+    assert phases==[("encode",True),("sql",False),("rank",True)] and not gpu.locked()
+
+
+def test_cache_key_isolated_when_loaded_model_changes(service):
+    from reportweave.rag.online.resources import ReadScope, RankingCache, reading
+    engine=replace(service,cache=RankingCache())
+    with reading(ReadScope("u",frozenset({"doc"}),Mock())):
+        assert run(engine)[0].chunk_id=="a"
+        new=Mock()
+        new.rerank.return_value=[9.,0.]
+        assert run(replace(engine,reranker=new))[0].chunk_id=="z"
+        assert run(engine)[0].chunk_id=="a"
+    assert new.rerank.call_count==service.reranker.rerank.call_count==1

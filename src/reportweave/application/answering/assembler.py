@@ -3,6 +3,7 @@
 from reportweave.observability import tracing as obs
 from dataclasses import dataclass
 from reportweave.domain.finance.formulas import RATIOS
+from reportweave.domain.finance.disclosures import disclosure_pair
 
 from reportweave.application.answering.charts import chart_with_sources
 from reportweave.application.answering.reader_text import reader_text
@@ -45,6 +46,7 @@ def assemble(answer: Answer, task: TaskRequirements, materials: tuple[ReviewMate
         if {pair.left, pair.right} & (answer.unavailable | answer.pending_ids):
             continue
         left, right = facts[pair.left], facts[pair.right]
+        versions = disclosure_pair(requirements[left.id], requirements[right.id], left, right, pair.operation)
         if pair.operation in {"growth", *RATIOS} and requirements[left.id].stock_code != requirements[right.id].stock_code:
             raise ValueError("计算比率必须使用同一企业的数据")
         proof = (proofs or {}).get((left.id, right.id))
@@ -58,6 +60,10 @@ def assemble(answer: Answer, task: TaskRequirements, materials: tuple[ReviewMate
             id=f"calc_{index}", operation="difference" if pair.operation == "compare" else pair.operation,
             operand_fact_ids=(left.id, right.id), base_value=converted_base(left, right),
             result=value, unit=unit, comparative_row=proof))
+        if versions:
+            calculations.append(f"{requirements[left.id].stock_code} {left.year}年{left.basis}{left.metric}披露差额"
+                                f"（{versions[0]}年报减{versions[1]}年报）为 {value:f}{unit}")
+            continue
         if pair.operation in RATIOS:
             calculations.append(f"{requirements[left.id].stock_code} {left.year} 年{RATIOS[pair.operation][0]}为 {value:f}%")
             continue

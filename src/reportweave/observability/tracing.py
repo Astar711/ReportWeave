@@ -121,7 +121,13 @@ def span(name, kind="CHAIN", **attrs):
         except BaseException as exc:
             node.set_status(trace.StatusCode.ERROR)
             node.set_attribute("error.type", type(exc).__name__)
-            if name == "delivery.commit":
+            from reportweave.agent.runtime.guards import RunStopped, current_control
+            control = current_control.get()
+            if control and control.token.cancelled():
+                failure("cancelled")
+            elif isinstance(exc, RunStopped):
+                failure(exc.status)
+            elif name == "delivery.commit":
                 failure("access" if isinstance(exc, PermissionError) else "persistence")
             elif name == "verification.judge":
                 failure("judge_error")
@@ -167,7 +173,7 @@ def decision(result):
     code = "passed"
     if result.issues:
         raw = result.issues[0].code
-        code = raw if raw in {"invalid_answer", "invalid_review", "incomplete"} else "judge_" + result.status
+        code = raw if raw in {"invalid_answer", "invalid_review", "incomplete", "retrieval_error"} else "judge_" + result.status
         if code == "incomplete" and state.reason.endswith("_mismatch"):
             code = state.reason
         failure(code)
@@ -198,13 +204,13 @@ def diagnostics():
 
 def classify(exc):
     """只依据异常类型分类，避免把异常文本当作用户提示。"""
-    if isinstance(exc, PermissionError) or type(exc).__name__ == "AuthenticationError":
-        return "access"
-    if isinstance(exc, TimeoutError):
-        return "timeout"
     if type(exc).__name__ in {"QueueFull", "RequestConflict", "InProgress"}:
         return "admission"
-    return "unknown"
+    from reportweave.agent.runtime.checkpoint import CheckpointError
+    if isinstance(exc, CheckpointError):
+        return exc.code
+    from reportweave.reliability import classify as reason
+    return reason(exc).value
 
 
 @contextmanager

@@ -105,6 +105,12 @@ class AccessPolicy:
             context, current = self.resolve_access(token, manifest())
             if context.caller_id != caller_id:
                 raise AccessDenied("登录身份已变化")
+            from reportweave.agent.runtime.checkpoint import active
+            if journal := active.get():
+                allowed = frozenset(journal.data["allowed"])
+                if not allowed.issubset(context.allowed_document_version_ids):
+                    raise AccessDenied("原始资料范围已缩小")
+                context = context.model_copy(update={"allowed_document_version_ids": allowed})
             return context, current
 
         return service.execute_turn(question, caller_id=identity.caller_id, session_id=session_id,

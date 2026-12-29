@@ -2,7 +2,7 @@
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_serializer
 
 from reportweave.domain.chunks import NonEmptyText, RowEvidence
 from reportweave.domain.parsed_documents import SourceLocation, TableCell
@@ -80,6 +80,7 @@ class ReportSearchHit(BaseModel):
     section_path: tuple[NonEmptyText, ...] = ()
     table_title: str | None = None
     row_evidence: RowEvidence | None = None
+    row_parent: tuple[NonEmptyText, SourceLocation] | None = None
     header_cells: tuple[TableCell, ...] = ()
     unit: str | None = None
     currency: str | None = None
@@ -93,3 +94,11 @@ class SearchReportResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     hits: tuple[ReportSearchHit, ...]
+    degraded: tuple[Literal["bm25", "dense", "rerank"], ...] = ()
+
+    @model_serializer(mode="wrap")
+    def serialize(self, handler):
+        data = handler(self)
+        if not self.degraded:
+            data.pop("degraded", None)
+        return data

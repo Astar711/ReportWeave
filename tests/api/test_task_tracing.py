@@ -20,6 +20,12 @@ from scripts.trace_cases import compare, export_case, run_case
 BASE = "/api/v1/chat-tasks"
 
 
+def submit_analysis(text):
+    """按现行增量交付协议推进到评审，避免被格式校验提前拦截。"""
+    return AIMessage(content="", tool_calls=[dict(id=uuid4().hex, name="submit_answer",
+                                                  args={"analysis": text})])
+
+
 @pytest.fixture
 def traces(monkeypatch):
     """每个测试独占采集器，不把测试内容发给外部服务。"""
@@ -36,6 +42,7 @@ def ask(client, question="我能查看哪些年报"):
     key = client.post("/api/v1/conversations").json()["id"]
     response = client.post(BASE, json={"conversation_id": key, "question": question},
                            headers={"Idempotency-Key": uuid4().hex})
+    assert response.status_code == 202, (response.status_code, response.text)
     url = BASE + "/" + response.json()["task_id"]
     assert "event: end" in client.get(url + "/events").text
     return client.get(url).json()
@@ -46,6 +53,7 @@ def ask(client, question="我能查看哪些年报"):
 def test_blocker(web, enterprise, access_db, traces, monkeypatch, reason, hint):
     """同为核验后失败，必须区分拒绝、异常与提交失败，并保护敏感内容。"""
     judge = Mock(return_value={"status": "pass"})
+    web.invoke.return_value = submit_analysis("可从需求和成本变化两方面理解经营风险。")
     if reason == "judge_reject":
         judge.return_value = {"status": "reject", "issues": [{"code": "private-secret", "message": "敏感原文"}]}
     elif reason == "judge_error":
@@ -71,11 +79,13 @@ def test_blocker(web, enterprise, access_db, traces, monkeypatch, reason, hint):
 def test_concurrent(web, enterprise, traces):
     """两次问答在同一应用并行，模型 Span 必须继承各自任务。"""
     with web.client(enterprise.token) as client, ThreadPoolExecutor(2) as pool:
-        results = list(pool.map(ask, [client, client]))
+        results = []
+        for _ in range(4):  # 同一登录交错准入、外键检查、领取和回写
+            results.extend(pool.map(ask, [client, client]))
     spans = traces.get_finished_spans()
     ids = {s.context.trace_id for s in spans if s.name == "agent.inference"}
     roots = {s.context.trace_id for s in spans if s.name == "chat.task"}
-    assert len(ids) == 2 and ids == roots
+    assert len(ids) == 8 and ids == roots
     assert {s.attributes["rw.task_id"] for s in spans if s.name == "chat.task"} == {r["task_id"] for r in results}
 
 
@@ -140,6 +150,7 @@ def test_phoenix(web, enterprise, monkeypatch):
 
 def test_repaired_answer(web, enterprise, traces):
     """拒绝一次后修复通过，根状态成功并保留首次分类。"""
+    web.invoke.side_effect = [submit_analysis("关注需求变化。"), submit_analysis("关注需求和成本变化。")]
     judge = Mock(side_effect=[{"status": "repair", "issues": [{"code": "missing_evidence", "message": "补查"}]},
                               {"status": "pass"}])
     web.verifier = DefaultAnswerVerifier(ModelJudge(judge))

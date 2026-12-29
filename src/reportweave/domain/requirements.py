@@ -1,9 +1,10 @@
 """用户要求是只读基线，探索子目标独立演进。"""
 
 import re
+from datetime import date
 from typing import Annotated, Literal, Self
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, field_serializer, model_validator
 
 # 复用文本校验规则，去掉首尾空白后仍须有内容。
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4096)]
@@ -32,7 +33,11 @@ class FactRequirement(Contract):
     # 例如查 2025 年年报披露的 2024 年营收，year 为 2024，report_year 为 2025。
     year: int = Field(ge=1000, le=9999, strict=True)
     report_year: int | None = Field(default=None, ge=1000, le=9999, strict=True)
+    # 来源列与调整性质独立。只有用户明确指定时才填写，不能据此宣告已重述。
+    disclosure: Literal["annual", "comparative", "adjusted", "restated", "before", "edition"] | None = None
     metric: Text
+    parent: Text | None = None  # 原问明确限定的上级科目，金额和角色始终回原表核对。
+    as_of: date | None = None  # 明确要求的余额时点。年度发生额不填写。
     basis: Literal["合并", "母公司"] | None = None
     unit: Unit | None = None  # 未指定单位时留空，避免额外限制回答。
     kind: Literal["numeric", "text"] = "numeric"
@@ -79,6 +84,11 @@ class TaskRequirements(Contract):
     ambiguities: tuple[Text, ...] = ()  # 例如“上一年”缺少参照年份。
     revisions: tuple[GoalRevision, ...] = ()  # 按发生顺序保存，供 active_goals 回放。
 
+    @field_serializer("operations", "deliverables", when_used="json")
+    def ordered(self, values):
+        """跨进程恢复时保持集合的 JSON 顺序稳定。"""
+        return sorted(values)
+
     @model_validator(mode="after")
     def check_links(self) -> Self:
         """各字段校验通过后，再检查事实、比较和图表要求之间的关系。"""
@@ -97,6 +107,19 @@ class TaskRequirements(Contract):
         if self.chart_type and "chart" not in self.deliverables:
             raise ValueError("指定图型需要图表交付要求")
         return self
+
+    @property
+    def source_years(self) -> dict[str, int]:
+        """同指标跨期比较优先共用本期报告，显式的来源年度始终保留。"""
+        years = {r.id: r.report_year or r.year for r in self.facts}
+        by_id = {r.id: r for r in self.facts}
+        for pair in self.comparisons:
+            a, b = by_id[pair.left], by_id[pair.right]
+            if a.stock_code == b.stock_code and a.metric == b.metric and a.year != b.year:
+                now, prior = sorted((a, b), key=lambda r: -r.year)
+                if prior.report_year is None:
+                    years[prior.id] = now.report_year or now.year
+        return years
 
     @property
     def execution_operations(self):

@@ -4,6 +4,7 @@ import asyncio
 from contextvars import copy_context
 from reportweave.observability import tracing as obs
 import logging
+from random import uniform
 from uuid import uuid4
 
 from reportweave.infrastructure.database.repositories.job_progress import JobProgressRepository
@@ -16,12 +17,19 @@ from reportweave.infrastructure.database.repositories.job_queue import JobQueueR
 log = logging.getLogger(__name__)
 
 
+def _admission_delay(misses: int) -> float:
+    """准入失败时逐步减少抢锁频率，错开同批等待者，最长休眠 800 ms。"""
+    ceiling = 0.1 * 2 ** min(misses, 3)
+    return uniform(ceiling / 2, ceiling)
+
+
 class Job:
     """请求独立的截止时间、取消信号和有限进度缓冲。"""
 
     def __init__(self, ticket, deadline, started):
         """进度只保留最新阶段，最终结果通过独立任务交付。"""
         self.number, self.lease, self.replay = ticket
+        self.attempt = 1
         self.control = CallControl(deadline, CancellationToken())
         self.started = started
         self.progress = asyncio.Queue(maxsize=1)
@@ -49,7 +57,8 @@ class Job:
             safe_codes = {"execution_failed", "invalid_input", "repeated_call", "forbidden", "version_conflict", "timeout"}
             code = event.status if event.status in safe_codes else "other" if event.status != "success" else "success"
             obs.trace.get_current_span().add_event("tool.result", {
-                "rw.status": code, "rw.hits": len(event.evidence), "rw.attempts": len(event.attempts)})
+                "rw.status": code, "rw.hits": len(event.evidence), "rw.attempts": len(event.attempts),
+                "rw.degraded": "degraded" in event.attempts})
         stage = {"model_started": "model", "tool_started": "tool",
                  "verification": "verification", "repair": "repair"}.get(event.event_type)
         if stage:
@@ -108,10 +117,49 @@ class JobScheduler:
             if job.lease:
                 await asyncio.to_thread(self._transaction, job, JobQueueRepository.abandon)
             raise RuntimeError("服务关闭中")
+        return self._launch(job, token, key, question)
+
+    def _launch(self, job, token, key, question):
         self.pending.add(job)
         job.task = asyncio.create_task(self._run(job, token, key, question))
         job.task.add_done_callback(self._finished)
         return job
+
+    def _recover(self):
+        with self.turns.history.db.sessions.begin() as session:
+            return JobQueueRepository(session).take_over(self.limits)
+
+    async def recover_once(self):
+        """新尝试保留原任务 ID、用户登录引用和数据库绝对截止时间。"""
+        from reportweave.infrastructure.database.repositories.auth_sessions import LoginRef
+        if self.closed:
+            return None
+        start = monotonic()
+        item = await asyncio.to_thread(self._recover)
+        if not item:
+            return item
+        state = obs.begin_task()
+        with obs.task_scope(state):
+            job = Job(item["ticket"], start + item["remaining"], start)
+            job.attempt = item["attempt"]
+            job.record = self._record
+            state.root.set_attributes({"rw.request_id": job.number, "rw.task_id": str(item["task_id"]),
+                                       "rw.attempt": job.attempt, "rw.original_trace_id": item["original_trace"] or ""})
+            return self._launch(job, LoginRef(item["login"]), item["key"], item["question"])
+
+    async def watch(self, stop):
+        """每次只锁一条过期任务，异步队列仍受全局准入限制。"""
+        while not stop.is_set():
+            try:
+                for _ in range(self.limits.capacity):
+                    if stop.is_set() or await self.recover_once() is None:
+                        break
+            except Exception:
+                log.warning("检查可恢复问答失败，稍后重试")
+            try:
+                await asyncio.wait_for(stop.wait(), min(1.0, self.limits.lease_seconds / 2))
+            except TimeoutError:
+                pass
 
     @staticmethod
     def _finished(task):
@@ -145,19 +193,28 @@ class JobScheduler:
             current_control.reset(binding)
 
     async def _admit(self, job):
-        """记录完整排队时间，轮询不额外创建 Span。"""
+        """首次立即检查。只在名额不足时退避，等待期间不占用连接。"""
+        deadline = min(job.started + self.limits.queue_timeout, job.control.deadline)
+        misses = 0
         while True:
             job.check()
-            if monotonic() - job.started >= self.limits.queue_timeout:
+            if monotonic() >= deadline:
                 raise TimeoutError
             if await asyncio.to_thread(self._transaction, job, JobQueueRepository.claim, self.limits):
-                break
-            await asyncio.sleep(min(0.1, self.limits.lease_seconds / 3))
+                return
+            # claim 也负责排队续租，休眠时间须兼顾短租约以及事务已经消耗的时间。
+            job.check()
+            remaining = deadline - monotonic()
+            if remaining <= 0:
+                raise TimeoutError
+            await asyncio.sleep(min(_admission_delay(misses), self.limits.lease_seconds / 3, remaining))
+            misses += 1
 
     async def _run(self, job, token, key, question):
         """等待者不占问答线程，取消后仍为未退出的执行线程续租。"""
         state = obs.current.get()
         outcome = "failed"
+        renewal_failed = False
         try:
             if job.replay:
                 result = await asyncio.to_thread(self.turns.history.replay, token, key, job.replay)
@@ -181,11 +238,12 @@ class JobScheduler:
                 if not done:
                     try:
                         stop = await asyncio.to_thread(self._transaction, job, JobQueueRepository.renew,
-                                                       self.limits.lease_seconds)
+                                                       self.limits.lease_seconds, self.limits.recovery_seconds)
                         if stop:
                             job.cancel()  # 继续续租，直到底层同步调用实际退出。
                     except Exception:
                         # 租约失效后禁止继续写入，仍等待底层调用退出。
+                        renewal_failed = True
                         job.cancel()
                         break
             result = await future
@@ -197,19 +255,29 @@ class JobScheduler:
             raise
         except Exception as exc:
             code = obs.classify(exc)
-            if code != "unknown" or not state.reason:
+            if job.control.token.cancelled():
+                outcome = "cancelled"
+                obs.failure("cancelled")
+            elif code != "unknown" or not state.reason:
                 obs.failure(code)
             raise
         finally:
             try:
                 if job.lease and outcome != "completed":
-                    await asyncio.to_thread(self._transaction, job, JobQueueRepository.abandon, outcome)
+                    if renewal_failed:
+                        outcome = "failed"
+                        obs.failure("lease_lost")
+                    final = await asyncio.to_thread(self._transaction, job, JobQueueRepository.abandon, outcome)
+                    if final in ("completed", "failed", "cancelled", "timed_out"):
+                        outcome = final
+                    if outcome == "cancelled" and state.reason != "cancelled":
+                        obs.failure("cancelled")
             finally:
                 obs.finish_task(state, outcome)
                 self.pending.discard(job)
                 now = monotonic()
                 log.info("chat id=%s outcome=%s queue=%s progress=%s total=%.3f cancel_exit=%s",
-                         job.number, "cancelled" if job.cancelled_at else outcome, job.admitted,
+                         job.number, outcome, job.admitted,
                          job.first_progress, now - job.started,
                          now - job.cancelled_at if job.cancelled_at else None)
 

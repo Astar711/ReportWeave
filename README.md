@@ -11,18 +11,21 @@
 | **RAG** | [文档解析](src/reportweave/rag/offline/parsing/) | PyMuPDF、可选 Docling、MinerU 结果导入、页眉清洗、跨页续表关联与表头继承 |
 | | [切分与溯源](src/reportweave/rag/offline/chunking/) | 按章节切分正文、按行组切分表格、表格父块与核验行关联、PDF 页码与坐标定位 |
 | | [索引构建](src/reportweave/rag/offline/indexing/) | PostgreSQL 双索引、BGE-M3 向量编码、HNSW / 精确检索、索引版本与清单校验 |
+| | [财务事实检索](src/reportweave/rag/online/financial.py) | 结构化事实索引、[轻量本体](src/reportweave/domain/finance/ontology.py)与科目别名、报告年度与财年分离、[原报与重述披露核对](src/reportweave/application/verification/disclosures.py) |
 | | [混合检索](src/reportweave/rag/online/report_search.py) | 指标别名扩展 → pg_search BM25 与 pgvector 并行召回 → RRF 融合 → BGE Reranker 精排 |
+| | [检索并发与复用](src/reportweave/rag/online/resources.py) | GPU 推理互斥与数据库并发分离，可选按用户及授权范围隔离的排名缓存、同键并发请求合并 |
 | | [证据组装](src/reportweave/rag/online/context/) | 可引用证据优先保留、同章节邻块扩展、按块 ID 去重、组内恢复原文顺序 |
 | **Agent** | [问题理解（QU）](src/reportweave/application/verification/llm.py) | Pydantic / JSON Schema 任务契约、指代消解、复合需求拆解、财年与来源年报分离 |
 | | [Agentic RAG](src/reportweave/agent/runtime/loop.py) | ReAct 循环、自主选工具与调整检索策略、按证据缺口补查、满足条件时提前交付 |
-| | [工具调用](src/reportweave/agent/tools/) | Function Calling、工具注册与参数校验、调用 ID 与回执配对、重复调用防护、执行预算 |
+| | [工具调用](src/reportweave/agent/tools/) | Function Calling、参数校验、执行预算、重复调用防护，可选独立只读检索并行与有序回执 |
 | | [上下文工程](src/reportweave/agent/context/) | 动态 Token 预算、工具回执长度预估、长回执按需卸载与回读、原始证据独立保留 |
 | | [混合记忆](src/reportweave/agent/memory/) | 主任务与最近焦点分离、会话 BM25 与向量融合、时间衰减、MMR 多样性排序、历史按需展开 |
 | | [反思与纠错](src/reportweave/application/verification/reflection.py) | 基于核验反馈调整策略、对照原问修订任务、保留已核验事实、局部补交与替换 |
 | | [自主探索与程序核验](src/reportweave/application/verification/) | Agent 自主选证、增量提交，程序核对来源、口径和单位，开放式回答补充语义评审 |
+| | [故障处理与预算](src/reportweave/reliability.py) | 按故障类型重试、检索通道降级、熔断与半开探测、模型用量预占、未确认调用保护 |
 | **业务层** | [权限与数据隔离](src/reportweave/application/authorization/) | RBAC 功能权限与知识库 ACL 分离、文档版本级过滤、历史来源追踪、交付前复核权限 |
 | | [财务计算](src/reportweave/domain/finance/) | 报表行取值、跨期可比性校验、Decimal 单位换算与公式计算、计算结果回链至原始操作数 |
-| | [异步任务](src/reportweave/application/execution/) | FastAPI 后台调度、请求幂等、执行租约、协作式取消、SSE 进度回放与断线重连 |
+| | [异步任务](src/reportweave/application/execution/) | 有界队列与抖动退避、PostgreSQL 租约与跨 Worker 接管、步骤检查点、证据回读与重新鉴权、预算接续、幂等提交、协作取消、SSE 断线重连 |
 | | [问答与知识库工作台](web/src/) | Vue 3、TypeScript、ECharts、图表与原文引用联动、可视化 RAG 配置与索引管理 |
 | | [可观测性](src/reportweave/observability/) | OpenTelemetry、OpenInference、Phoenix 链路追踪、Token 与费用统计、失败归因 |
 
@@ -34,24 +37,28 @@ flowchart TB
         PDF["年报 PDF"] --> Archive["文档登记与版本归档"]
         Archive --> Parse["解析与表格校验"]
         Parse --> Chunks["证据块与原页定位"]
-        Chunks --> Index[("PostgreSQL · pg_search + pgvector")]
+        Chunks --> Index[("PostgreSQL · 词法、向量与财务事实索引")]
     end
     subgraph online["授权问答"]
         UI["Vue 3 工作台"] --> API["FastAPI · 认证和知识库授权"]
-        API --> QU["问题理解与会话上下文"]
+        API --> Jobs["后台问答 · 幂等受理与租约调度"]
+        Jobs --> QU["授权记忆选择与问题理解"]
+        Jobs -.->|SSE 进度与重连| UI
         QU --> Agent["ReAct Agent · 自主选择工具"]
         Agent --> Search["关键词与向量检索 · 融合与重排"]
         Search --> Agent
         Agent -->|增量提交证据| Verify["程序核验与财务计算"]
         Verify -->|缺证或冲突| Agent
-        Verify -->|核验通过| Answer["回答、表格、图表与原页引用"]
-        Answer --> UI
+        Verify -->|按需语义评审| Commit["再次鉴权与原子提交"]
+        Commit --> Answer["回答、表格、图表与原页引用"]
+        Answer -->|鉴权读回| UI
     end
     Index --> Search
     Chunks --> Verify
-    API --> DB[("业务数据与会话记录")]
+    Jobs <--> DB[("业务库 · 任务、检查点与会话记录")]
     DB --> QU
-    Answer --> DB
+    Agent -.->|预占与回执| DB
+    Commit --> DB
 ```
 
 ## 快速启动
@@ -104,6 +111,8 @@ uv run --no-sync reportweave index --postgres
 
 首次启动使用唯一的索引清单。保留 `artifacts/` 下的归档、切片和索引清单。切换索引后重启 API。
 
+默认从检索到的原文和表格行取证。对包含财务事实索引的清单，可在 `.env` 将 `RW_FINANCIAL_MODE` 设为 `facts` 或 `ontology`，分别启用结构化查行或加入科目概念匹配。排名缓存与同批只读工具并行默认关闭，配置见 [.env.example](.env.example)。
+
 ### 4. 启动问答工作台
 
 在第一个终端启动服务。下例关闭可选的 Phoenix 追踪。
@@ -111,7 +120,7 @@ uv run --no-sync reportweave index --postgres
 ```powershell
 $env:RW_API_ORIGIN = "http://127.0.0.1:5173"
 $env:RW_TRACE_ENABLED = "0"
-uv run --no-sync uvicorn reportweave.interfaces.api.app:app --host 127.0.0.1 --port 8000 --workers 1
+uv run --no-sync uvicorn reportweave.interfaces.api.app:app --env-file .env --host 127.0.0.1 --port 8000 --workers 1
 ```
 
 服务就绪后，在第二个终端启动前端。
@@ -124,6 +133,8 @@ npm.cmd --prefix web run dev -- --host 127.0.0.1
 打开 [问答工作台](http://127.0.0.1:5173)，使用管理员账号登录并按提示改密。创建知识库、关联年报并为员工授权。浏览器使用的地址须和 `RW_API_ORIGIN` 一致。
 
 使用 [RAG 工作台](http://127.0.0.1:5173/rag) 提交新的索引构建时，另开终端运行 `uv run --no-sync reportweave index-worker`。日常问答可复用已有索引。
+
+**已有部署升级**　先暂停受理并排空旧 Worker，备份业务库，运行 `uv run --no-sync alembic upgrade head` 后再启动同版本服务。后台问答支持租约到期后的有限接管。已确认的步骤可复用，结果未知的模型调用会停止自动重发。
 
 ## 测试与构建
 

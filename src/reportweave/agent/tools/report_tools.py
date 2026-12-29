@@ -14,6 +14,7 @@ from reportweave.agent.tools.contracts import (
 )
 from reportweave.domain.report_scope import ReportScope, ReportVersionConflict
 from reportweave.domain.chunks import Chunk
+from reportweave.reliability import DependencyError, PartialSearch
 
 # 按序列化后的字符数计入正文、表头和出处，防止大表挤占模型上下文。
 MAX_RESULT_CHARS = 32_000
@@ -24,7 +25,7 @@ class SearchService(Protocol):
 
     def __call__(
         self, *, index_version_id: str, document_version_id: str, query: str, limit: int
-    ) -> Sequence[Chunk]: ...
+    ) -> Sequence[Chunk] | PartialSearch: ...
 
 
 def list_reports(
@@ -55,6 +56,7 @@ def _to_hit(chunk: Chunk) -> ReportSearchHit:
         section_path=chunk.section_path,
         table_title=table.title if table else None,
         row_evidence=chunk.row_evidence,
+        row_parent=chunk.row_parent,
         header_cells=table.header_cells if table else (),
         unit=table.unit if table else None,
         currency=table.currency if table else None,
@@ -87,10 +89,15 @@ def search_report_content(
             query=params.query,
             limit=params.limit,
         )
+        missing = ()
+        if isinstance(chunks, PartialSearch):
+            missing, chunks = chunks.missing, chunks.chunks
+            if not chunks:
+                return ToolError(code="execution_failed", message="部分检索服务不可用，本次空结果不能证明未披露。")
         # 先检查整批结果，任何越界命中都不能进入模型上下文。
         if len(chunks) > params.limit or any(c.document_version_id != version_id for c in chunks):
             return ToolError(code="execution_failed", message="检索结果未通过范围或数量校验。")
-        result = SearchReportResult(hits=tuple(_to_hit(chunk) for chunk in chunks))
+        result = SearchReportResult(hits=tuple(_to_hit(chunk) for chunk in chunks), degraded=missing)
         if len(result.model_dump_json()) > MAX_RESULT_CHARS:
             return ToolError(code="execution_failed", message="检索结果超过单次返回长度上限。")
         return result
@@ -98,6 +105,8 @@ def search_report_content(
         raise
     except TimeoutError:
         return ToolError(code="timeout", message="年报检索超时。")
+    except DependencyError:
+        return ToolError(code="execution_failed", message="检索通道暂不可用，不能据此推断报告内容。")
     except Exception:
         # 适配层不向模型暴露下游异常中的文件路径或连接信息。
         return ToolError(code="execution_failed", message="年报检索服务未能返回有效结果。")

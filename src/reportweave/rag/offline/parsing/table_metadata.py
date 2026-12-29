@@ -13,7 +13,7 @@ _STATEMENTS = {
     "现金流量表": "cash_flow", "所有者权益变动表": "equity_changes",
 }
 _TITLE = re.compile(r"(?:\d+[、.．])?(合并|母公司)?(资产负债表|利润表|现金流量表|所有者权益变动表)")
-_UNITS = {
+UNITS = {
     "元": ("元", 1), "千元": ("元", 1000), "万元": ("元", 10000),
     "百万元": ("元", 1000000), "亿元": ("元", 100000000),
     "股": ("股", 1), "万股": ("股", 10000), "亿股": ("股", 100000000),
@@ -52,21 +52,30 @@ def _column_label(text: str, statement_type: str | None):
     return None
 
 
-def _columns(table: TableBlock, statement_type: str | None, inherited: TableMetadata | None) -> tuple[TableColumn, ...]:
+def header_cells(table: TableBlock, statement_type: str | None) -> tuple[TableCell, ...]:
+    """只推断顶部相邻的层级。表头标记不应吞掉下一页的金额行。"""
     rows: dict[int, list[TableCell]] = {}
     for cell in table.cells:
         if cell.text.strip() and (cell.is_header or cell.row_index < 3):
             rows.setdefault(cell.row_index, []).append(cell)
-    # MinerU 的表头可能没有标记。仅在已识别的财务报表中使用有明确列名的顶部行。
-    inferred_row = next((index for index, cells in sorted(rows.items())
-                         if statement_type and index < 3 and sum(
-                             _column_label(cell.text, statement_type) is not None for cell in cells
-                         ) >= 2), None)
+    result = []
+    for index, cells in sorted(rows.items()):
+        labels = [_compact(c.text) for c in cells]
+        named = sum(_column_label(label, statement_type) is not None for label in labels)
+        # 允许“合并 / 母公司”跨列，以及年份与本期、上期分行的表头。
+        groups = {"合并", "母公司", "合并数", "母公司数", "金额", "人民币金额"}
+        inferred = statement_type and index < 3 and (
+            named >= 2 or (len(cells) >= 2 or cells[0].column_span > 1) and all(
+                label in groups or _column_label(label, statement_type) for label in labels))
+        result.extend(c for c in cells if c.is_header or inferred)
+    return tuple(sorted(result, key=lambda c: (c.row_index, c.column_index)))
+
+
+def _columns(table: TableBlock, statement_type: str | None, inherited: TableMetadata | None) -> tuple[TableColumn, ...]:
     headers: dict[int, list[TableCell]] = {}
-    for index, cells in rows.items():
-        for cell in cells:
-            if cell.column_span == 1 and (cell.is_header or index == inferred_row):
-                headers.setdefault(cell.column_index, []).append(cell)
+    for cell in header_cells(table, statement_type):
+        for index in range(cell.column_index, cell.column_index + cell.column_span):
+            headers.setdefault(index, []).append(cell)
 
     prior = {column.column_index: column for column in inherited.columns} if inherited else {}
     columns = []
@@ -78,7 +87,18 @@ def _columns(table: TableBlock, statement_type: str | None, inherited: TableMeta
         meanings = {meaning for cell in cells if (meaning := _column_label(cell.text, statement_type))}
         fields = {"column_index": index, "raw_labels": tuple(dict.fromkeys(c.text for c in cells)),
                   "sources": tuple(c.source for c in cells)}
-        if len(meanings) == 1:
+        # “本期金额 / 2025年度”兼容。具体年度互斥，不能后写覆盖前写。
+        for role, kind, year, _ in tuple(meanings):
+            if role == "period" and year:
+                meanings.discard(("period", kind, None, None))
+        scopes = {_compact(c.text).removesuffix("数") for c in cells} & {"合并", "母公司"}
+        expected = {"consolidated": "合并", "parent_company": "母公司"}.get(
+            inherited.scope if inherited else None)
+        if match := _TITLE.fullmatch(_compact(table.title)):
+            expected = match[1]
+        if len(scopes) > 1 or (scopes and expected and expected not in scopes):
+            columns.append(TableColumn(**fields, status="conflict"))
+        elif len(meanings) == 1:
             role, kind, year, as_of = meanings.pop()
             status = "recognized" if role != "period" or (kind and year) else "unresolved"
             columns.append(TableColumn(**fields, role=role, period_kind=kind, fiscal_year=year,
@@ -97,7 +117,7 @@ def calibrate_table_metadata(blocks: list[ParsedBlock]) -> tuple[ParsedBlock, ..
             title = _TITLE.fullmatch(_compact(block.title))
             statement_type = _STATEMENTS[title[2]] if title else None
             scope = {"合并": "consolidated", "母公司": "parent_company"}.get(title[1]) if title else None
-            unit, multiplier = _UNITS.get(_compact(block.unit), (None, None))
+            unit, multiplier = UNITS.get(_compact(block.unit), (None, None))
             label = _compact(block.currency)
             currency = _CURRENCIES.get(label, label.upper() if label.upper() in _CURRENCIES.values() else None)
             inherited = previous.get(block.continuation_of.model_dump_json()) if block.continuation_of else None

@@ -54,7 +54,7 @@ class Reflection:
                 "已保存的绑定无需重交，附加引文只选必要的逐字原文。"
                 "可用 adjustment 简记下一步策略，不输出思维过程。")
         if self.can_revise:
-            text += ("若初始事实与原问矛盾，可在取证前调用 revise_task 更正，"
+            text += ("若发现初始事实与原问矛盾，可调用 revise_task 更正并重新核验，"
                      "不得删减原要求。漏项用 submit_answer.additions。")
         return text
 
@@ -78,8 +78,11 @@ class Reflection:
             old = facts.get(new.id)
             if not old or new.id in changed or new.source not in task.original_question:
                 raise ValueError("必须使用已有唯一 ID 并逐字给出原问依据。")
-            if (new.kind, new.unit, new.basis) != (old.kind, old.unit, old.basis):
-                raise ValueError("不可变更事实类型、单位或口径。")
+            if (new.kind, new.unit, new.basis, new.disclosure, new.parent, new.as_of) != (
+                    old.kind, old.unit, old.basis, old.disclosure, old.parent, old.as_of):
+                raise ValueError("不可变更事实类型、单位、口径、时点、上级科目或披露限定。")
+            if old.disclosure and old.report_year is not None and new.report_year != old.report_year:
+                raise ValueError("不可改写已指定披露口径的来源年度。")
             if old.report_year is not None and new.report_year is None:
                 raise ValueError("不可撤销已指定的来源年度。")
             if old.model_copy(update={"source": new.source}) == new:
@@ -96,6 +99,8 @@ class Reflection:
         updated = type(task).model_validate(data)
         self.revisions.append((original, changed, edit.reason))
         review.task = updated
+        if hasattr(review, "sync_search"):
+            review.sync_search(previous=task)
         review.fast_path = False
         review._fast_candidate = None
         review.state.route = "agent"

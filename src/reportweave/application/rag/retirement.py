@@ -29,6 +29,7 @@ def retire(db, settings, key, expected, *, apply=False):
             if row[1]:
                 manifest = IndexManifest.model_validate(row[1])
                 if (manifest.index_version_id != key.hex or manifest.vector.location != name
+                        or manifest.facts and manifest.facts.location != name + "_facts"
                         or manifest.lexical.location != name + "_lex"):
                     raise ValueError("索引所有权不匹配")
             path = directory / "manifest.json"
@@ -39,6 +40,7 @@ def retire(db, settings, key, expected, *, apply=False):
                     continue
                 meta = read_manifest(root, other.parent.name)
                 if (meta.vector.location == name or meta.lexical.location == name + "_lex"
+                        or meta.facts and meta.facts.location == name + "_facts"
                         or any(i.chunk_artifact_path.resolve().is_relative_to(chunks) for i in meta.inputs)):
                     raise ValueError("另一个版本仍引用这些产物")
             files = list(chunks.iterdir()) if chunks.exists() else []
@@ -49,6 +51,8 @@ def retire(db, settings, key, expected, *, apply=False):
                 return len(files)
             if row[1] and row[0] != "retiring":
                 conn.execute("SET LOCAL lock_timeout = '3s'")
+                if manifest.facts:
+                    conn.execute(sql.SQL("DROP TABLE {}").format(sql.Identifier(name + "_facts")))
                 conn.execute(sql.SQL("DROP TABLE {}, {}").format(
                     sql.Identifier(name + "_lex"), sql.Identifier(name)))
             conn.execute("UPDATE rag_builds SET status='retiring' WHERE id=%s", (key,))

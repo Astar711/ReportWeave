@@ -10,6 +10,7 @@ from reportweave.agent.workflows.quick import DIRECTORY
 from reportweave.domain.requirements import Claim
 from reportweave.domain.finance.comparison import SCALES
 from reportweave.domain.finance.display import money_display
+from reportweave.domain.finance.disclosures import bind_disclosure
 
 AMOUNT = re.compile(r"(不超过|不低于|至少|超过|高于|低于|不足|大于|小于|等于|为|是|>=|<=|≥|≤|>|<|=)\s*"
                     r"(-?(?:\d{1,3}(?:[,，]\d{3})+|\d+)(?:\.\d+)?)\s*(亿元|万元|千元|元)")
@@ -86,6 +87,7 @@ def classify(task):
     semantic = task.semantic_requirements
     if task.answer_mode == "structured" and not semantic and re.search("引用原文|摘录|逐字", q):
         semantic = (q,)
+    facts = tuple(bind_disclosure(f, q, single=len(facts) == 1) for f in facts)
     normalized = task.model_copy(update=dict(facts=facts, operations=frozenset(kinds),
                                              claims=claims, deliverables=outputs, semantic_requirements=semantic))
     display = money_display(normalized)

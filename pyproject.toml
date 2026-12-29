@@ -47,3 +47,4 @@ testpaths = ["tests"]
 
 [tool.setuptools.package-data]
 "reportweave.evaluation" = ["comparative-v1.json"]
+"reportweave.domain.finance" = ["concepts.json"]

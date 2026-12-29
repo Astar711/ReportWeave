@@ -127,7 +127,11 @@ class TurnExecutor:
         coordinator: SessionCoordinator | None = None, company_names: Mapping[str, str] | None = None,
         middleware: tuple[Middleware, ...] = (),
         policy: GuardPolicy | None = None, event_sink: EventSink | None = None,
+        financial_mode: str = "off",
     ):
+        if financial_mode not in ("off", "facts", "ontology"):
+            raise ValueError("无效的财务知识检索模式")
+        self.financial_mode = financial_mode
         self.memory_vectors = None
         self.history_policy = None  # 可选会话策略，默认保持原窗口
         self.fast_path = True
@@ -181,6 +185,12 @@ class TurnExecutor:
             loader = getattr(self.store, "load_lifecycle", self.store.load) if enabled else self.store.load
             snapshot = loader(caller_id, session_id)
             history = self._load_history(caller_id, session_id, scope, snapshot=snapshot)
+            from reportweave.agent.runtime.checkpoint import active as checkpoint
+            journal = checkpoint.get()
+            if journal:
+                journal.barrier("history", [context.max_model_calls, context.max_tool_calls,
+                    [dict(t.model_dump(mode="json"), document_version_ids=sorted(t.document_version_ids))
+                     for t in history]])
             history_tool = None
             managed = None
             authorized = history
@@ -284,6 +294,8 @@ class TurnExecutor:
             if request_access is not None:
                 chain = (*chain, guard)
             review = None
+            search_service = self.search_service
+            financial = None
             prompt = None
             model_question = question
             if self.verifier is not None:
@@ -307,7 +319,21 @@ class TurnExecutor:
                 if lifecycle:
                     model_question += lifecycle.message()
                 task = classify(task)
+                from reportweave.agent.runtime.spend import current
+                if (meter := current.get()) and not task.structured and getattr(self.verifier, "judge", None):
+                    meter.reserve_judge = True
+                    meter.review_output = getattr(self.model, "max_tokens", None) or 2048
+                if self.financial_mode != "off" and manifest.facts and task.facts:
+                    from functools import partial
+                    from reportweave.rag.online.financial import FinancialSession
+                    financial = FinancialSession(self.financial_mode, scope, task)
+                    task = financial.task
+                    search_service = partial(search_service, financial=financial)
                 review = Review(task, scope, self.verifier, fast_path=self.fast_path)
+                if journal:
+                    journal.financial = financial
+                    journal.barrier("requirements", task.model_dump(mode="json"))
+                review.financial = financial
                 if managed:
                     review.memory_trace = managed.trace
                     if managed.basis_choice is not None and task.ambiguities:
@@ -346,14 +372,28 @@ class TurnExecutor:
                     model_question += "\n任务要求（以原问为准）：" + task.model_dump_json(
                         exclude={"original_question", "semantic_requirements"}
                     )
-            result = run_agent(
-                model_question, model=self.model, context=context, scope=scope, search_service=self.search_service,
-                budget=self.budget, counter=counter, history=pairs, company_names=self.company_names, history_tool=history_tool,
-                middleware=chain, policy=self.policy, cancellation=cancellation, review=review, system_prompt=prompt,
-            )
+            from reportweave.rag.online.resources import ReadScope, reading
+
+            def verify_read():
+                # 并行工作线程只读授权，避免修改主线程 recheck 的拒绝标记。
+                validate(*request_access(caller_id))
+
+            # 未知中间件可能在调用前拒绝单个工具，不可提前代它执行。
+            access = (ReadScope(caller_id, context.allowed_document_version_ids, verify_read,
+                                allow_prefetch=not self.middleware) if request_access else None)
+            with reading(access):
+                result = run_agent(
+                    model_question, model=self.model, context=context, scope=scope, search_service=search_service,
+                    budget=self.budget, counter=counter, history=pairs, company_names=self.company_names,
+                    history_tool=history_tool, middleware=chain, policy=self.policy, cancellation=cancellation,
+                    review=review, system_prompt=prompt,
+                )
             diagnostics = review.state.snapshot(review.task) if review else None
             if review:
                 diagnostics["row_decisions"] = review.row_decisions
+                if financial:
+                    diagnostics["financial"] = dict(mode=financial.mode, lookups=financial.trace,
+                                                    conflicts=sorted(financial.conflicts))
                 if managed:
                     diagnostics["memory_trace"] = managed.trace.data
                     if lifecycle and lifecycle.strategy != "baseline":
@@ -400,6 +440,10 @@ class TurnExecutor:
                 if cancellation and cancellation.cancelled():
                     return TurnResult(result.state, None)
                 recheck()  # 核验期间也可能退出登录或撤销权限。
+                if journal:
+                    journal.barrier("verified", [turn.answer, sorted(turn.document_version_ids),
+                                                 [e.model_dump(mode="json") for e in turn.evidence_refs]])
+                    journal.ready()
                 if hasattr(self.store, "append_delivery"):
                     self.store.append_delivery(caller_id, session_id, turn, delivery)
                 else:

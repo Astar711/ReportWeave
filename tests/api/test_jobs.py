@@ -9,6 +9,7 @@ from reportweave.infrastructure.database.models.jobs import JobRecord
 from langchain_core.messages import AIMessage
 
 from reportweave.domain.access import Role
+from reportweave.observability import tracing as obs
 
 BASE = "/api/v1/chat-tasks"
 
@@ -44,13 +45,22 @@ def test_replay(web, enterprise, employee_factory, access_db):
         with access_db.sessions() as session:
             row = session.scalar(select(JobRecord).filter_by(task_id=UUID(task)))
             assert row.status == "completed" and row.pending_question is None
+        assert b.post(url + "/cancel").json()["status"] == "completed"
         assert other.get(url).status_code == other.get(url + "/events").status_code == 404
         assert other.post(url + "/cancel").status_code == 404
 
 
-def test_cancel(web, enterprise, access_db):
+def test_cancel(web, enterprise, access_db, monkeypatch):
     """另一个应用发起取消，同步模型尚未退出时不能提前完成。"""
     entered, release = Event(), Event()
+    finished = {}
+    original = obs.finish_task
+
+    def collect(state, status):
+        finished[state.trace_id] = status
+        original(state, status)
+
+    monkeypatch.setattr(obs, "finish_task", collect)
 
     def blocked(*args, **kwargs):
         """模拟一个暂时无法打断的同步调用。"""
@@ -84,6 +94,32 @@ def test_cancel(web, enterprise, access_db):
         with access_db.sessions() as session:
             assert session.scalar(select(JobRecord.pending_question).filter_by(task_id=UUID(task))) is None
         assert web.invoke.call_count == 1
+    with access_db.sessions() as session:
+        for tid in (task, queued["task_id"]):
+            row = session.scalar(select(JobRecord).filter_by(task_id=UUID(tid)))
+            assert row.status == row.failure_code == finished[row.trace_id] == "cancelled"
+            assert row.run_id is None
+
+
+def test_timeout_is_not_user_cancellation(web, enterprise, access_db, monkeypatch):
+    finished = {}
+    original = obs.finish_task
+
+    def collect(state, status):
+        finished[state.trace_id] = status
+        original(state, status)
+
+    monkeypatch.setattr(obs, "finish_task", collect)
+    web.invoke.side_effect = TimeoutError
+    with web.client(enterprise.token) as client:
+        task = client.post(BASE, **submit_args(client)).json()["task_id"]
+        url = BASE + "/" + task
+        assert "timed_out" in client.get(url + "/events").text
+        assert client.get(url).json()["status"] == "timed_out"
+    with access_db.sessions() as session:
+        row = session.scalar(select(JobRecord).filter_by(task_id=UUID(task)))
+        assert row.status == finished[row.trace_id] == "timed_out"
+        assert not row.cancel_requested and row.run_id is None
 
 
 def test_revoked_result(web, enterprise):

@@ -1,4 +1,4 @@
-"""在同一事务创建两路不可变索引，通过逐块校验后输出版本清单。"""
+"""在同一事务创建全文、向量与财务事实索引，逐块与逐项校验后输出版本清单。"""
 from datetime import UTC, datetime
 from uuid import uuid4
 
@@ -6,6 +6,7 @@ from psycopg import sql
 
 from reportweave.domain.indexes import IndexArtifact, IndexManifest, IndexStrategy
 from reportweave.infrastructure.pgsearch_store import PgSearchStore
+from reportweave.infrastructure.pgfact_store import PgFactStore
 from reportweave.infrastructure.pgvector_store import PgVectorStore
 from reportweave.rag.offline.indexing.index_builder import (
     IndexBuildResult, _load_inputs, _build_vectors, _publish_manifest, lexical_records,
@@ -34,6 +35,9 @@ def build_postgres(input_paths, *, connection, document_store, tokenizer, embedd
     with connection.transaction():
         populate(connection, vectors, lexical, artifacts, expected, embedder, tokenizer, write_batch_size,
                  checkpoint=checkpoint, hnsw=hnsw)
+        if checkpoint:
+            checkpoint()
+        manifest.facts = PgFactStore(connection, name).build(artifacts)
         if stage is not None:
             stage(connection, manifest)
     # 事务提交后才允许服务发现清单；不改当前活动版本。

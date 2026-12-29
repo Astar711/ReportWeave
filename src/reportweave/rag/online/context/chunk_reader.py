@@ -8,6 +8,7 @@ from pathlib import Path
 from reportweave.domain.chunks import Chunk
 from reportweave.domain.indexes import IndexManifest
 from reportweave.rag.offline.chunking.chunk_builder import ChunkArtifact
+from reportweave.rag.offline.indexing.facts import row_parents
 
 
 @dataclass(frozen=True)
@@ -54,4 +55,7 @@ class ChunkReader:
         if (artifact.document_version_id != version or any(c.document_version_id != version for c in chunks)
                 or len(positions) != len(chunks) or len(chunks) != item.chunk_count):
             raise ValueError("切分产物与清单不一致")
+        parents = row_parents(artifact)
+        chunks = tuple(c.model_copy(update={"row_parent": parents.get(c.chunk_id)})
+                       if c.row_parent or c.chunk_id in parents else c for c in chunks)
         return DocumentChunks(chunks, positions)

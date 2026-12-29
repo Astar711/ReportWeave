@@ -27,8 +27,8 @@ class VectorSearch(Protocol):
 
 @obs.observed("rag.hybrid", "RETRIEVER", count=True)
 def hybrid_retrieve(query: ProcessedQuery, version: str, *, fts: LexicalSearch, vectors: VectorSearch,
-                    embedder: TextEmbedder, limit: int, mode: str = 'hybrid') -> tuple[RetrievalHit, ...]:
-    """独立线程查询关键词，主线程编码并查询向量库。任一路失败向上传播。"""
+                    embedder: TextEmbedder, limit: int, mode: str = 'hybrid', availability=None) -> tuple[RetrievalHit, ...]:
+    """并行保留健康通道的真实排名。只有受控问答允许部分召回。"""
 
     def lexical():
         hits = obs.observed("rag.bm25", "RETRIEVER", count=True)(fts.search)(
@@ -42,7 +42,12 @@ def hybrid_retrieve(query: ProcessedQuery, version: str, *, fts: LexicalSearch, 
             vector, filters=VectorFilters(document_version_id=version), limit=limit)
         return tuple(RetrievalHit(h.chunk_id, "dense", h.score, i) for i,h in enumerate(hits,1))
 
-    return registry.execute("retrieval", mode, lexical, dense)
+    if availability is None:
+        return registry.execute("retrieval", mode, lexical, dense)
+    hits = registry.execute("retrieval", mode, lambda: availability.run("bm25", lexical),
+                            lambda: availability.run("dense", dense))
+    availability.check_recall(mode)
+    return hits
 
 
 def parallel(lexical, dense):

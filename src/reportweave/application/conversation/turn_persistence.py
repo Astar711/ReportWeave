@@ -42,6 +42,13 @@ def authorized_commit(history, token, user, key, job):
                 raise AccessDenied("交付来源或身份已变更")
             if job:
                 job.check()
+            from reportweave.agent.runtime.checkpoint import active
+            if journal := active.get():
+                from reportweave.application.execution.checkpoints import validate
+                from reportweave.infrastructure.database.repositories.conversations import ConversationRepository
+                ConversationRepository(s).owned(owner, key, lock=True)
+                journal.ready()
+                validate(s, history, owner, key, journal.data)
             TurnRepository(s).append(owner, key, turn, payload)
             if job:
                 # 租约校验与写入历史必须一起成功，防止崩溃重试产生两轮。

@@ -63,6 +63,14 @@ def model_call(model, stage):
             state.totals["calls"] = state.totals.get("calls", 0) + 1
         try:
             yield node, datetime.now(UTC)
-        except Exception:
+        except Exception as exc:
+            from reportweave.agent.runtime.guards import current_control
+            if (control := current_control.get()) and control.token.cancelled():
+                obs.failure("cancelled")
+                raise
+            reason = obs.classify(exc)
+            node.set_attribute("rw.cause", reason)
+            if state:
+                state.root.set_attribute("rw.last_provider_error", reason)
             obs.failure("model_error")
             raise

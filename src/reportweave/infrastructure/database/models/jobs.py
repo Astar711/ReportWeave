@@ -5,6 +5,7 @@ from uuid import UUID
 
 from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.dialects.postgresql import JSONB
 
 from ..base import Base
 
@@ -37,6 +38,13 @@ class JobRecord(Base):
     task_id: Mapped[UUID | None] = mapped_column(unique=True)
     cancel_requested: Mapped[bool] = mapped_column(server_default="false")
     last_seq: Mapped[int] = mapped_column(server_default="0")
+    login_id: Mapped[UUID | None] = mapped_column(ForeignKey("auth_sessions.id"))
+    attempt: Mapped[int] = mapped_column(server_default="1")
+    deadline: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    queue_deadline: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    recover_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    checkpoint: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
+    spend: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
 
 
 class JobProgress(Base):

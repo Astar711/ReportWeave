@@ -59,10 +59,19 @@ def build_chat(documents: DocumentStore, search, access, model, sink, store, coo
             ("evidence_view", "RW_EVIDENCE_VIEW"),
         ) if (value := getenv(key)) is not None
     }
+    if getenv("RW_DEGRADED_SEARCH", "1") == "0":
+        overrides["allow_degraded_search"] = False
+    if getenv("RW_PARALLEL_READS", "0") == "1":
+        overrides["parallel_reads"] = True
+    if getenv("RW_MAX_COST_USD"):
+        overrides["max_cost_usd"] = float(getenv("RW_MAX_COST_USD"))
+    if getenv("RW_PROVIDER_ATTEMPTS"):
+        overrides["max_provider_attempts"] = int(getenv("RW_PROVIDER_ATTEMPTS"))
     chat = TurnExecutor(store=store, coordinator=coordinator, documents=documents, resolve_access=access, model=model,
                        search_service=search, event_sink=sink, company_names=names, counter=TiktokenCounter(),
                        budget=ContextBudget(context_window=32000, reserved_output=2048, safety_margin=1024),
                        policy=GuardPolicy(attempt_timeout=50, **overrides),
+                       financial_mode=getenv("RW_FINANCIAL_MODE", "off"),
                        extractor=make_extractor(model.json_call, names),
                        verifier=DefaultAnswerVerifier(make_judge(model.json_call), compose=model.json_call))
     if memory_encode is None and hasattr(search, "embedder"):

@@ -10,7 +10,7 @@ from reportweave.domain.access import AccessDenied, Permission
 from reportweave.infrastructure.database.repositories.auth_sessions import AuthSessionRepository
 from reportweave.infrastructure.database.repositories.conversations import ConversationRepository
 from reportweave.infrastructure.database.repositories.conversation_turns import TurnRepository
-from reportweave.infrastructure.security.tokens import hash_token
+from reportweave.infrastructure.database.repositories.auth_sessions import login_key
 from reportweave.infrastructure.database.models.conversations import ConversationTurn
 from reportweave.application.authorization.access_policy import AccessPolicy
 from reportweave.application.knowledge.report_scope import build_report_scope
@@ -27,7 +27,7 @@ class ConversationHistory:
     def require_chat_user(self, s, token):
         """与管理写锁协调，并阻止提交前同一登录被并发撤销。"""
         s.execute(select(func.pg_advisory_xact_lock_shared(730031)))
-        if not AuthSessionRepository(s).get_active_session(hash_token(token), lock=True):
+        if not AuthSessionRepository(s).get_active_session(login_key(token), shared=True):
             from reportweave.domain.auth import AuthenticationError
             raise AuthenticationError("登录已失效")
         return self.access.require_permission(s, token, Permission.CHAT)
